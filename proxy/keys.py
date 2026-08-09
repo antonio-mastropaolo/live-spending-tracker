@@ -46,7 +46,11 @@ def _extract_raw_key(provider: str, headers, query_string: str) -> Optional[str]
         return None
 
     if provider == "anthropic":
-        return headers.get("x-api-key") or headers.get("X-Api-Key")
+        # SDK calls authenticate with x-api-key; Claude Code / OAuth callers
+        # send `Authorization: Bearer sk-ant-oat…`. Accept both so every
+        # anthropic credential gets fingerprinted, not just raw SDK keys.
+        return (headers.get("x-api-key") or headers.get("X-Api-Key")
+                or auth_bearer())
     if provider == "gemini":
         v = headers.get("x-goog-api-key") or headers.get("X-Goog-Api-Key")
         if v:
@@ -57,7 +61,7 @@ def _extract_raw_key(provider: str, headers, query_string: str) -> Optional[str]
             if keys:
                 return keys[0]
         return None
-    # openai, mistral, cohere, huggingface — all bearer
+    # openai, mistral, cohere, huggingface, openrouter — all bearer
     return auth_bearer()
 
 

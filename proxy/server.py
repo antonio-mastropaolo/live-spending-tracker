@@ -37,6 +37,7 @@ PROVIDERS = {
     "mistral":     "https://api.mistral.ai",
     "cohere":      "https://api.cohere.ai",
     "huggingface": "https://router.huggingface.co",
+    "openrouter":  "https://openrouter.ai/api",
 }
 
 _HOP_BY_HOP = frozenset(
@@ -59,7 +60,7 @@ def _forward_headers(headers: "aiohttp.CIMultiDictProxy") -> dict:
 
 def _inject_stream_usage(provider: str, body: bytes) -> bytes:
     """For OpenAI/Mistral streaming requests, ensure usage is included in the last chunk."""
-    if provider not in ("openai", "mistral", "huggingface") or not body:
+    if provider not in ("openai", "mistral", "huggingface", "openrouter") or not body:
         return body
     try:
         data = json.loads(body)

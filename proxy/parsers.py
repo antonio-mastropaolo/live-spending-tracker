@@ -25,7 +25,7 @@ def extract_usage(
                 usage.get("cache_creation_input_tokens", 0),
                 usage.get("cache_read_input_tokens", 0),
             )
-        if provider in ("openai", "mistral", "huggingface"):
+        if provider in ("openai", "mistral", "huggingface", "openrouter"):
             return (
                 data["usage"]["prompt_tokens"],
                 data["usage"]["completion_tokens"],
@@ -83,7 +83,7 @@ def _extract_streaming(provider: str, body: bytes) -> Optional[UsageResult]:
         if input_tokens or output_tokens:
             return (input_tokens, output_tokens, model, cache_creation, cache_read)
 
-    elif provider in ("openai", "mistral", "huggingface"):
+    elif provider in ("openai", "mistral", "huggingface", "openrouter"):
         # Walk lines in reverse to find the last chunk that has a usage field
         model = "unknown"
         for line in reversed(text.splitlines()):

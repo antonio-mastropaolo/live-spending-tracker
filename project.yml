@@ -19,9 +19,10 @@ targets:
     info:
       path: SpendTrackerApp/Info.plist
       properties:
-        LSUIElement: true
+        LSUIElement: false
         NSPrincipalClass: NSApplication
         CFBundleDisplayName: SpendTracker
+        NSQuitAlwaysKeepsWindows: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.amastro.SpendTracker

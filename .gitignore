@@ -15,3 +15,9 @@ __pycache__/
 
 # Logs / runtime state
 *.log
+
+# Large local avatar sources (runtime uses ~/.ai-spending/avatars)
+design/avatars/*.jpg
+design/avatars/*.png
+!design/avatars/thumb-*.jpg
+!design/avatars/antonio-256.jpg

@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		04359B785BECFDFB5A20F0B0 /* SubscriptionCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBDCBC769C34CBAB6CE9F6A5 /* SubscriptionCatalog.swift */; };
+		130DBC8D1FD9A905FFD1CC3B /* SubscriptionHubView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43D37B19981BA6F0F409572B /* SubscriptionHubView.swift */; };
+		1569FB8B4FC0F4D85B37A95A /* AvatarCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = F56810CA29ABF2541EA852F3 /* AvatarCache.swift */; };
 		2CA15DDA5EE38F08A410DD98 /* Toasts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7D4CEE13381AA77E8A8554E /* Toasts.swift */; };
 		435797D966B35EC3D5BCD03A /* MenuBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31763DDF5B3BB18733D42A8D /* MenuBarView.swift */; };
 		6BB7073E2D06D368AAC7D07B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5C6CB1B251F6C09ECC6D2DEC /* Assets.xcassets */; };
@@ -17,10 +20,13 @@
 /* Begin PBXFileReference section */
 		2E062C40FFB034EE06F92586 /* SpendTracker.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SpendTracker.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		31763DDF5B3BB18733D42A8D /* MenuBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarView.swift; sourceTree = "<group>"; };
+		43D37B19981BA6F0F409572B /* SubscriptionHubView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionHubView.swift; sourceTree = "<group>"; };
 		5C6CB1B251F6C09ECC6D2DEC /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		6EDF6D8204243895E20A2DBC /* SpendingStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpendingStore.swift; sourceTree = "<group>"; };
 		A7D4CEE13381AA77E8A8554E /* Toasts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Toasts.swift; sourceTree = "<group>"; };
+		BBDCBC769C34CBAB6CE9F6A5 /* SubscriptionCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionCatalog.swift; sourceTree = "<group>"; };
 		D8C8011B36588B725D15DC36 /* SpendTrackerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpendTrackerApp.swift; sourceTree = "<group>"; };
+		F56810CA29ABF2541EA852F3 /* AvatarCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarCache.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -43,9 +49,12 @@
 		DAC5E8E294FC72D1706A771F /* Sources */ = {
 			isa = PBXGroup;
 			children = (
+				F56810CA29ABF2541EA852F3 /* AvatarCache.swift */,
 				31763DDF5B3BB18733D42A8D /* MenuBarView.swift */,
 				6EDF6D8204243895E20A2DBC /* SpendingStore.swift */,
 				D8C8011B36588B725D15DC36 /* SpendTrackerApp.swift */,
+				BBDCBC769C34CBAB6CE9F6A5 /* SubscriptionCatalog.swift */,
+				43D37B19981BA6F0F409572B /* SubscriptionHubView.swift */,
 				A7D4CEE13381AA77E8A8554E /* Toasts.swift */,
 			);
 			name = Sources;
@@ -132,9 +141,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				1569FB8B4FC0F4D85B37A95A /* AvatarCache.swift in Sources */,
 				435797D966B35EC3D5BCD03A /* MenuBarView.swift in Sources */,
 				9AA1C162171693FFAC383517 /* SpendTrackerApp.swift in Sources */,
 				831925FDC99C1398784DEEF3 /* SpendingStore.swift in Sources */,
+				04359B785BECFDFB5A20F0B0 /* SubscriptionCatalog.swift in Sources */,
+				130DBC8D1FD9A905FFD1CC3B /* SubscriptionHubView.swift in Sources */,
 				2CA15DDA5EE38F08A410DD98 /* Toasts.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

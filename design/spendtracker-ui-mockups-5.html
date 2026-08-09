@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SpendTracker — 5 UI mockups</title>
+<style>
+  :root {
+    --bg: #0a0a0b;
+    --page: #111113;
+    --text: #f4f4f5;
+    --muted: #71717a;
+    --dim: #3f3f46;
+    --neon: #38ff14;
+    --cyan: #22d3ee;
+    --amber: #f59e0b;
+    --danger: #ef4444;
+    --card: #18181b;
+    --row: #1c1c1f;
+    --stroke: rgba(255,255,255,0.08);
+    --font: "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    --mono: "SF Mono", ui-monospace, Menlo, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 32px 28px 64px;
+  }
+  h1 {
+    font-size: 22px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    margin-bottom: 6px;
+  }
+  .subtitle {
+    color: var(--muted);
+    font-size: 13px;
+    margin-bottom: 28px;
+    max-width: 720px;
+    line-height: 1.45;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 28px;
+    align-items: start;
+  }
+  .mock-wrap { display: flex; flex-direction: column; gap: 10px; }
+  .mock-label {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .mock-label h2 {
+    font-size: 13px;
+    font-weight: 650;
+    letter-spacing: 0.02em;
+  }
+  .mock-label span {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .mock-note {
+    font-size: 11.5px;
+    color: var(--muted);
+    line-height: 1.4;
+    min-height: 2.8em;
+  }
+
+  /* Shared popover shell */
+  .popover {
+    width: 380px;
+    border-radius: 14px;
+    background: #0e0e10;
+    border: 1px solid var(--stroke);
+    box-shadow:
+      0 0 0 1px rgba(0,0,0,0.4),
+      0 24px 48px rgba(0,0,0,0.55),
+      0 2px 8px rgba(0,0,0,0.35);
+    overflow: hidden;
+    position: relative;
+  }
+  .popover::before {
+    content: "";
+    position: absolute;
+    top: -7px;
+    right: 48px;
+    width: 12px;
+    height: 12px;
+    background: #0e0e10;
+    border-left: 1px solid var(--stroke);
+    border-top: 1px solid var(--stroke);
+    transform: rotate(45deg);
+  }
+  .p-body { padding: 14px 14px 12px; }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    padding: 2px 6px;
+    border-radius: 999px;
+    color: #0a0a0b;
+  }
+  .badge.api { background: var(--cyan); }
+  .badge.sub { background: var(--amber); }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 999px;
+  }
+  .pill.live { color: var(--neon); background: rgba(56,255,20,0.12); }
+  .dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+
+  /* ========== V1: Current (refined baseline) ========== */
+  .v1 .brand { font-size: 15px; font-weight: 650; }
+  .v1 .brand b { color: var(--neon); font-weight: 650; }
+  .v1 .top {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .v1 .recon { font-size: 10px; color: var(--muted); text-align: right; }
+  .v1 .recon strong { display: block; color: var(--cyan); font-size: 11px; font-weight: 600; }
+  .v1 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .v1 .tile {
+    background: var(--card);
+    border: 1px solid var(--stroke);
+    border-radius: 10px;
+    padding: 10px;
+  }
+  .v1 .tile.api { border-color: rgba(34,211,238,0.22); }
+  .v1 .tile.sub { border-color: rgba(245,158,11,0.22); }
+  .v1 .tile .lbl {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 10px; color: var(--muted); margin-bottom: 6px;
+  }
+  .v1 .tile .val {
+    font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+  .v1 .tile.api .val { color: var(--cyan); }
+  .v1 .tile.sub .val { color: var(--amber); }
+  .v1 .tile .subl { font-size: 9px; color: var(--dim); margin-top: 4px; }
+  .v1 .chips { display: flex; gap: 6px; margin-bottom: 12px; align-items: center; }
+  .v1 .chip {
+    font-size: 11px; font-weight: 550; padding: 5px 10px;
+    border-radius: 999px; background: rgba(255,255,255,0.06); color: var(--muted);
+  }
+  .v1 .chip.on { background: var(--neon); color: #0a0a0b; font-weight: 650; }
+  .v1 .hidden-link { margin-left: auto; font-size: 10px; color: var(--cyan); }
+  .v1 .empty { font-size: 11px; color: var(--dim); margin: 8px 0 14px; }
+  .v1 .disc { font-size: 11px; color: var(--muted); margin-bottom: 12px; }
+  .v1 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .v1 .btn {
+    height: 36px; border-radius: 9px; border: none;
+    background: #1f1f23; color: var(--text);
+    font-size: 11px; font-weight: 650; letter-spacing: 0.06em;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .v1 .btn.q { color: #fca5a5; }
+
+  /* ========== V2: Ledger / finance ========== */
+  .v2 { background: #0c0d0f; }
+  .v2 .p-body { padding: 0; }
+  .v2 .topbar {
+    padding: 12px 14px 10px;
+    border-bottom: 1px solid var(--stroke);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .v2 .logo { font-size: 12px; font-weight: 650; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  .v2 .logo span { color: var(--text); }
+  .v2 .hero {
+    padding: 16px 14px 14px;
+    border-bottom: 1px solid var(--stroke);
+  }
+  .v2 .hero-row { display: flex; gap: 16px; }
+  .v2 .hero-col { flex: 1; }
+  .v2 .k {
+    font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 4px;
+  }
+  .v2 .big {
+    font-family: var(--mono); font-size: 22px; font-weight: 600;
+    letter-spacing: -0.03em;
+  }
+  .v2 .big.g { color: var(--cyan); }
+  .v2 .big.a { color: var(--amber); }
+  .v2 .tiny { font-size: 10px; color: var(--dim); margin-top: 3px; }
+  .v2 .section {
+    padding: 10px 14px 4px;
+    font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim);
+  }
+  .v2 .row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 14px;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+  .v2 .row:hover { background: rgba(255,255,255,0.02); }
+  .v2 .tag {
+    font-size: 9px; font-weight: 700; padding: 2px 5px; border-radius: 3px;
+  }
+  .v2 .tag.api { background: rgba(34,211,238,0.15); color: var(--cyan); }
+  .v2 .tag.sub { background: rgba(245,158,11,0.15); color: var(--amber); }
+  .v2 .name { flex: 1; min-width: 0; }
+  .v2 .name strong { display: block; font-size: 12px; font-weight: 600; }
+  .v2 .name em { font-style: normal; font-size: 10px; color: var(--dim); }
+  .v2 .amt { font-family: var(--mono); font-size: 12px; font-weight: 600; }
+  .v2 .foot {
+    display: flex; gap: 8px; padding: 12px 14px;
+    border-top: 1px solid var(--stroke);
+  }
+  .v2 .ghost {
+    flex: 1; height: 32px; border-radius: 6px;
+    border: 1px solid var(--stroke); background: transparent;
+    color: var(--muted); font-size: 11px; font-weight: 600;
+  }
+
+  /* ========== V3: Command palette density ========== */
+  .v3 .p-body { padding: 10px; }
+  .v3 .search {
+    display: flex; align-items: center; gap: 8px;
+    background: #161618; border: 1px solid var(--stroke);
+    border-radius: 10px; padding: 9px 11px; margin-bottom: 10px;
+  }
+  .v3 .search input {
+    flex: 1; border: none; outline: none; background: transparent;
+    color: var(--text); font-size: 13px;
+  }
+  .v3 .search kbd {
+    font-size: 10px; color: var(--dim); border: 1px solid var(--stroke);
+    border-radius: 4px; padding: 1px 5px; font-family: var(--mono);
+  }
+  .v3 .stats {
+    display: flex; gap: 0; margin-bottom: 10px;
+    background: var(--card); border-radius: 10px; overflow: hidden;
+    border: 1px solid var(--stroke);
+  }
+  .v3 .stat {
+    flex: 1; padding: 10px 12px;
+    border-right: 1px solid var(--stroke);
+  }
+  .v3 .stat:last-child { border-right: none; }
+  .v3 .stat .n { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .v3 .stat .n.api { color: var(--cyan); }
+  .v3 .stat .n.sub { color: var(--amber); }
+  .v3 .stat .l { font-size: 9px; color: var(--muted); margin-top: 2px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .v3 .list { border-radius: 10px; border: 1px solid var(--stroke); overflow: hidden; margin-bottom: 10px; }
+  .v3 .item {
+    display: grid; grid-template-columns: 36px 1fr auto auto;
+    gap: 8px; align-items: center;
+    padding: 8px 10px; background: var(--card);
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+  .v3 .item:last-child { border-bottom: none; }
+  .v3 .item .b { font-size: 9px; font-weight: 700; text-align: center;
+    padding: 3px 0; border-radius: 4px; color: #0a0a0b; }
+  .v3 .item .b.api { background: var(--cyan); }
+  .v3 .item .b.sub { background: var(--amber); }
+  .v3 .item .meta strong { font-size: 12px; display: block; }
+  .v3 .item .meta span { font-size: 10px; color: var(--dim); }
+  .v3 .item .$ { font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .v3 .item .eye { color: var(--dim); font-size: 12px; }
+  .v3 .seg {
+    display: flex; background: #161618; border-radius: 8px; padding: 3px; margin-bottom: 10px;
+  }
+  .v3 .seg button {
+    flex: 1; border: none; background: transparent; color: var(--muted);
+    font-size: 11px; font-weight: 600; padding: 6px; border-radius: 6px;
+  }
+  .v3 .seg button.on { background: #2a2a2e; color: var(--text); }
+  .v3 .bottom {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 10px; color: var(--dim); padding: 0 2px;
+  }
+  .v3 .bottom .live { color: var(--neon); font-weight: 700; }
+
+  /* ========== V4: Minimal dashboard ========== */
+  .v4 { background: linear-gradient(180deg, #101114 0%, #0a0a0c 100%); }
+  .v4 .p-body { padding: 16px; }
+  .v4 .head {
+    text-align: center; margin-bottom: 18px;
+  }
+  .v4 .head .brand {
+    font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 10px;
+  }
+  .v4 .head .primary {
+    font-size: 36px; font-weight: 700; letter-spacing: -0.03em;
+    color: var(--cyan); font-variant-numeric: tabular-nums;
+  }
+  .v4 .head .cap {
+    font-size: 11px; color: var(--muted); margin-top: 4px;
+  }
+  .v4 .secondary {
+    text-align: center; margin-bottom: 16px;
+    padding: 10px; border-radius: 10px;
+    background: rgba(245,158,11,0.08);
+    border: 1px solid rgba(245,158,11,0.18);
+  }
+  .v4 .secondary .amt {
+    font-size: 15px; font-weight: 650; color: var(--amber);
+  }
+  .v4 .secondary .cap { font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .v4 .keys { margin-bottom: 14px; }
+  .v4 .krow {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.05);
+  }
+  .v4 .krow:last-child { border-bottom: none; }
+  .v4 .krow .left { display: flex; align-items: center; gap: 8px; }
+  .v4 .krow .av {
+    width: 24px; height: 24px; border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 800; color: #0a0a0b;
+  }
+  .v4 .krow .av.sub { background: var(--amber); }
+  .v4 .krow .av.api { background: var(--cyan); }
+  .v4 .krow .nm { font-size: 12px; font-weight: 600; }
+  .v4 .krow .pr { font-size: 10px; color: var(--dim); }
+  .v4 .krow .$ { font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .v4 .btns { display: flex; gap: 8px; }
+  .v4 .btns button {
+    flex: 1; height: 34px; border-radius: 8px; border: none;
+    font-size: 12px; font-weight: 600;
+  }
+  .v4 .btns .p { background: var(--neon); color: #0a0a0b; }
+  .v4 .btns .s { background: transparent; border: 1px solid var(--stroke) !important; color: var(--muted); }
+
+  /* ========== V5: Status HUD / ops ========== */
+  .v5 { background: #08090b; border-color: rgba(56,255,20,0.15); }
+  .v5 .p-body { padding: 12px; font-family: var(--mono); }
+  .v5 .hdr {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 10px; font-size: 10px; letter-spacing: 0.08em;
+  }
+  .v5 .hdr .ok { color: var(--neon); }
+  .v5 .hdr .ts { color: var(--dim); }
+  .v5 .board {
+    border: 1px solid rgba(56,255,20,0.18);
+    border-radius: 8px; padding: 10px; margin-bottom: 10px;
+    background: rgba(56,255,20,0.03);
+  }
+  .v5 .line {
+    display: flex; justify-content: space-between;
+    font-size: 11px; padding: 3px 0; color: #a1a1aa;
+  }
+  .v5 .line .k { color: var(--dim); }
+  .v5 .line .v.api { color: var(--cyan); }
+  .v5 .line .v.sub { color: var(--amber); }
+  .v5 .line .v.ok { color: var(--neon); }
+  .v5 .tabs {
+    display: flex; gap: 2px; margin-bottom: 8px;
+    border-bottom: 1px solid var(--stroke); padding-bottom: 0;
+  }
+  .v5 .tabs span {
+    font-size: 10px; padding: 6px 10px; color: var(--dim);
+    border-bottom: 2px solid transparent; cursor: default;
+  }
+  .v5 .tabs span.on { color: var(--neon); border-bottom-color: var(--neon); }
+  .v5 table { width: 100%; border-collapse: collapse; font-size: 10px; margin-bottom: 10px; }
+  .v5 th {
+    text-align: left; color: var(--dim); font-weight: 500;
+    padding: 4px 6px; border-bottom: 1px solid var(--stroke);
+  }
+  .v5 td {
+    padding: 6px; border-bottom: 1px solid rgba(255,255,255,0.03);
+    color: #d4d4d8;
+  }
+  .v5 td.r { text-align: right; color: var(--amber); }
+  .v5 td.g { color: var(--cyan); }
+  .v5 .cmd {
+    display: flex; gap: 6px; flex-wrap: wrap;
+  }
+  .v5 .cmd span {
+    font-size: 10px; padding: 5px 8px; border-radius: 4px;
+    border: 1px solid rgba(56,255,20,0.2); color: var(--neon);
+    background: rgba(56,255,20,0.05);
+  }
+
+  .pick {
+    margin-top: 36px; padding: 16px 18px; border-radius: 12px;
+    background: #141416; border: 1px solid var(--stroke);
+    max-width: 720px;
+  }
+  .pick h3 { font-size: 13px; margin-bottom: 8px; }
+  .pick p { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .pick code { font-family: var(--mono); font-size: 11px; color: var(--cyan); }
+</style>
+</head>
+<body>
+  <h1>SpendTracker — 5 UI directions</h1>
+  <p class="subtitle">
+    Same data as your live popover (API ≈ $0, SUB shadow ≈ $341, OpenRouter API key hidden).
+    Pick a direction and we’ll implement it against the menu-bar popover.
+  </p>
+
+  <div class="grid">
+
+    <!-- V1 -->
+    <div class="mock-wrap">
+      <div class="mock-label">
+        <h2>1 · Split tiles</h2>
+        <span>current direction, refined</span>
+      </div>
+      <p class="mock-note">Closest to what you have now. Two equal tiles + filter chips. Fast to ship; already familiar.</p>
+      <div class="popover v1">
+        <div class="p-body">
+          <div class="top">
+            <div class="brand">Spend<b>Tracker</b></div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <span class="pill live"><span class="dot"></span> LIVE</span>
+              <div class="recon">RECONCILED<strong>2 min ago</strong></div>
+            </div>
+          </div>
+          <div class="tiles">
+            <div class="tile api">
+              <div class="lbl"><span class="badge api">API</span> API bill</div>
+              <div class="val">$0</div>
+              <div class="subl">pay-as-you-go</div>
+            </div>
+            <div class="tile sub">
+              <div class="lbl"><span class="badge sub">SUB</span> SUB shadow</div>
+              <div class="val">≈$341.09</div>
+              <div class="subl">28M tok · not a bill</div>
+            </div>
+          </div>
+          <div class="chips">
+            <span class="chip">All</span>
+            <span class="chip on">API</span>
+            <span class="chip">SUB</span>
+            <span class="hidden-link">+1 hidden</span>
+          </div>
+          <div class="empty">No API keys</div>
+          <div class="disc">› Accounts &amp; history</div>
+          <div class="actions">
+            <div class="btn">↺ RESET</div>
+            <div class="btn q">⏻ QUIT</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- V2 -->
+    <div class="mock-wrap">
+      <div class="mock-label">
+        <h2>2 · Ledger</h2>
+        <span>finance / bank-statement</span>
+      </div>
+      <p class="mock-note">Statement aesthetic. Header row of numbers, then a clean key ledger. Feels professional and “money-serious.”</p>
+      <div class="popover v2">
+        <div class="p-body">
+          <div class="topbar">
+            <div class="logo">Spend <span>Tracker</span></div>
+            <span class="pill live"><span class="dot"></span> LIVE</span>
+          </div>
+          <div class="hero">
+            <div class="hero-row">
+              <div class="hero-col">
+                <div class="k">API · real bill</div>
+                <div class="big g">$0.00</div>
+                <div class="tiny">OpenRouter, pay-go</div>
+              </div>
+              <div class="hero-col">
+                <div class="k">SUB · shadow</div>
+                <div class="big a">≈$341.09</div>
+                <div class="tiny">28M tok · not billed</div>
+              </div>
+            </div>
+          </div>
+          <div class="section">Tracked keys</div>
+          <div class="row">
+            <span class="tag sub">SUB</span>
+            <div class="name"><strong>…MAAA</strong><em>anthropic · 352 req</em></div>
+            <div class="amt" style="color:var(--amber)">≈$228.84</div>
+          </div>
+          <div class="row">
+            <span class="tag sub">SUB</span>
+            <div class="name"><strong>…LAAA</strong><em>anthropic · 176 req</em></div>
+            <div class="amt" style="color:var(--amber)">≈$111.52</div>
+          </div>
+          <div class="row">
+            <span class="tag api">API</span>
+            <div class="name"><strong>…e766</strong><em>openrouter · 3 req</em></div>
+            <div class="amt" style="color:var(--cyan)">$0.000005</div>
+          </div>
+          <div class="foot">
+            <button class="ghost">Reset</button>
+            <button class="ghost">Quit</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- V3 -->
+    <div class="mock-wrap">
+      <div class="mock-label">
+        <h2>3 · Command</h2>
+        <span>palette / power-user</span>
+      </div>
+      <p class="mock-note">Search-first. Dense list like a command palette. Best if you juggle many keys and want keyboard-speed filtering.</p>
+      <div class="popover v3">
+        <div class="p-body">
+          <div class="search">
+            <span style="color:var(--dim)">⌕</span>
+            <input placeholder="Filter keys, providers…" readonly />
+            <kbd>⌘K</kbd>
+          </div>
+          <div class="stats">
+            <div class="stat">
+              <div class="n api">$0</div>
+              <div class="l">API bill</div>
+            </div>
+            <div class="stat">
+              <div class="n sub">≈$341</div>
+              <div class="l">SUB shadow</div>
+            </div>
+            <div class="stat">
+              <div class="n" style="color:var(--neon);font-size:14px">LIVE</div>
+              <div class="l">proxy</div>
+            </div>
+          </div>
+          <div class="seg">
+            <button>All</button>
+            <button class="on">API</button>
+            <button>SUB</button>
+          </div>
+          <div class="list">
+            <div class="item">
+              <div class="b sub">SUB</div>
+              <div class="meta"><strong>…MAAA</strong><span>anthropic · 14.6M tok</span></div>
+              <div class="$" style="color:var(--amber)">≈$229</div>
+              <div class="eye">◉</div>
+            </div>
+            <div class="item">
+              <div class="b sub">SUB</div>
+              <div class="meta"><strong>…LAAA</strong><span>anthropic · 7.2M tok</span></div>
+              <div class="$" style="color:var(--amber)">≈$112</div>
+              <div class="eye">◉</div>
+            </div>
+            <div class="item">
+              <div class="b api">API</div>
+              <div class="meta"><strong>…e766</strong><span>openrouter · 72 tok</span></div>
+              <div class="$" style="color:var(--cyan)">$0</div>
+              <div class="eye">◉</div>
+            </div>
+          </div>
+          <div class="bottom">
+            <span class="live">● LIVE · :7778</span>
+            <span>reset · quit</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- V4 -->
+    <div class="mock-wrap">
+      <div class="mock-label">
+        <h2>4 · Focus</h2>
+        <span>minimal / one number</span>
+      </div>
+      <p class="mock-note">Hero is real API $ (what you care about billing). SUB is secondary. Fewer labels, calmer. Best “glance and go.”</p>
+      <div class="popover v4">
+        <div class="p-body">
+          <div class="head">
+            <div class="brand">SpendTracker · Today</div>
+            <div class="primary">$0.00</div>
+            <div class="cap">API bill · pay-as-you-go</div>
+          </div>
+          <div class="secondary">
+            <div class="amt">≈$341.09 subscription shadow</div>
+            <div class="cap">28M tokens · Claude Max-style · not a bill</div>
+          </div>
+          <div class="keys">
+            <div class="krow">
+              <div class="left">
+                <div class="av sub">S</div>
+                <div><div class="nm">…MAAA</div><div class="pr">anthropic</div></div>
+              </div>
+              <div class="$" style="color:var(--amber)">≈$228.84</div>
+            </div>
+            <div class="krow">
+              <div class="left">
+                <div class="av sub">S</div>
+                <div><div class="nm">…LAAA</div><div class="pr">anthropic</div></div>
+              </div>
+              <div class="$" style="color:var(--amber)">≈$111.52</div>
+            </div>
+            <div class="krow">
+              <div class="left">
+                <div class="av api">A</div>
+                <div><div class="nm">…e766</div><div class="pr">openrouter</div></div>
+              </div>
+              <div class="$" style="color:var(--cyan)">$0.000005</div>
+            </div>
+          </div>
+          <div class="btns">
+            <button class="s">Reset day</button>
+            <button class="p">Done</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- V5 -->
+    <div class="mock-wrap">
+      <div class="mock-label">
+        <h2>5 · HUD</h2>
+        <span>ops / terminal aesthetic</span>
+      </div>
+      <p class="mock-note">Terminal-ops vibe. Dense telemetry table. Great if you treat this like a monitoring pane next to Cursor.</p>
+      <div class="popover v5">
+        <div class="p-body">
+          <div class="hdr">
+            <span class="ok">● SPENDTRACKER // LIVE</span>
+            <span class="ts">2m 08s</span>
+          </div>
+          <div class="board">
+            <div class="line"><span class="k">API_BILL</span><span class="v api">$0.000000</span></div>
+            <div class="line"><span class="k">SUB_SHADOW</span><span class="v sub">≈$341.090075</span></div>
+            <div class="line"><span class="k">SUB_TOKENS</span><span class="v ok">27,964,594</span></div>
+            <div class="line"><span class="k">PROXY</span><span class="v ok">:7778 UP</span></div>
+          </div>
+          <div class="tabs">
+            <span class="on">KEYS</span>
+            <span>PROVIDERS</span>
+            <span>ACCOUNTS</span>
+          </div>
+          <table>
+            <thead>
+              <tr><th>KIND</th><th>KEY</th><th>PROV</th><th style="text-align:right">USD</th></tr>
+            </thead>
+            <tbody>
+              <tr><td class="g">API</td><td>…e766</td><td>or</td><td class="r" style="color:var(--cyan)">0.000005</td></tr>
+              <tr><td style="color:var(--amber)">SUB</td><td>…MAAA</td><td>ant</td><td class="r">228.84</td></tr>
+              <tr><td style="color:var(--amber)">SUB</td><td>…LAAA</td><td>ant</td><td class="r">111.52</td></tr>
+            </tbody>
+          </table>
+          <div class="cmd">
+            <span>track</span><span>mute</span><span>kind:sub|api</span><span>reset</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="pick">
+    <h3>How to choose</h3>
+    <p>
+      <strong>1 Split tiles</strong> — lowest risk, polish what you already use.<br />
+      <strong>2 Ledger</strong> — best if you want “finance product” seriousness.<br />
+      <strong>3 Command</strong> — best for many keys + fast filter/search.<br />
+      <strong>4 Focus</strong> — best if API bill is the only number that should feel loud.<br />
+      <strong>5 HUD</strong> — best if you live in terminals and want density over softness.<br /><br />
+      Reply with a number (or “2 + search from 3”) and we’ll implement it in the real popover.
+    </p>
+  </div>
+</body>
+</html>

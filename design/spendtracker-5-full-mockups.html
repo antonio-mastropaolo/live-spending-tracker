@@ -1,0 +1,1480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SpendTracker — 5 fully functioning mockups</title>
+<style>
+  :root {
+    --bg: #0b0c0e;
+    --panel: #12141a;
+    --card: #171a21;
+    --row: #1b1f28;
+    --stroke: rgba(255,255,255,0.08);
+    --text: #f2f4f8;
+    --soft: rgba(255,255,255,0.62);
+    --muted: rgba(255,255,255,0.42);
+    --api: #6ea8ff;
+    --sub: #e0a84a;
+    --ok: #4fd18b;
+    --warn: #e0a84a;
+    --danger: #ef6b66;
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+    --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font);
+    background: radial-gradient(1200px 600px at 20% -10%, #1a2030 0%, var(--bg) 55%);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 28px 24px 80px;
+  }
+  h1 { font-size: 22px; font-weight: 650; letter-spacing: -0.02em; }
+  .lede { color: var(--muted); font-size: 13px; line-height: 1.5; max-width: 820px; margin: 8px 0 18px; }
+  .matrix {
+    display: grid; grid-template-columns: 180px repeat(5, 1fr);
+    gap: 1px; background: var(--stroke); border: 1px solid var(--stroke);
+    border-radius: 10px; overflow: hidden; margin-bottom: 28px; font-size: 11px;
+  }
+  .matrix div { background: var(--panel); padding: 8px 10px; }
+  .matrix .h { color: var(--muted); font-weight: 600; }
+  .matrix .ok { color: var(--ok); text-align: center; }
+  .tabs {
+    display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px;
+  }
+  .tab {
+    border: 1px solid var(--stroke); background: var(--panel); color: var(--soft);
+    border-radius: 999px; padding: 8px 14px; font-size: 12px; font-weight: 600;
+    cursor: pointer;
+  }
+  .tab.active { background: #232836; color: var(--text); border-color: rgba(255,255,255,0.16); }
+  .stage {
+    display: none; gap: 20px; align-items: start;
+  }
+  .stage.active { display: grid; grid-template-columns: minmax(380px, 420px) 1fr; }
+  @media (max-width: 980px) {
+    .stage.active { grid-template-columns: 1fr; }
+  }
+  .desk {
+    background: #0e1015; border: 1px solid var(--stroke); border-radius: 16px;
+    padding: 18px; min-height: 640px; position: relative;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.45);
+  }
+  .desk::before {
+    content: attr(data-label);
+    position: absolute; top: -10px; left: 14px;
+    background: #1a1e28; border: 1px solid var(--stroke);
+    color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: 0.06em;
+    text-transform: uppercase; padding: 3px 8px; border-radius: 999px;
+  }
+  .menubar {
+    display: flex; justify-content: flex-end; gap: 10px; align-items: center;
+    margin-bottom: 10px; font-family: var(--mono); font-size: 12px; color: var(--ok);
+  }
+  .menubar .badge {
+    background: linear-gradient(180deg, #163024, #0f1c16);
+    border: 1px solid rgba(79,209,139,0.35);
+    padding: 4px 10px; border-radius: 8px; cursor: pointer;
+    box-shadow: 0 0 12px rgba(79,209,139,0.15);
+    font-weight: 700;
+  }
+  .popover {
+    width: 100%; max-width: 400px; min-height: 520px; max-height: 620px;
+    margin-left: auto; background: var(--panel); border: 1px solid var(--stroke);
+    border-radius: 14px; overflow: hidden; display: flex; flex-direction: column;
+    box-shadow: 0 18px 50px rgba(0,0,0,0.5);
+  }
+  .pop-body { flex: 1; overflow: auto; padding: 12px 12px 8px; }
+  .pop-foot {
+    border-top: 1px solid var(--stroke); padding: 10px 12px;
+    display: flex; gap: 8px;
+  }
+  .btn {
+    border: 1px solid var(--stroke); background: #1a1e28; color: var(--text);
+    border-radius: 7px; padding: 8px 10px; font-size: 12px; font-weight: 550;
+    cursor: pointer; flex: 1;
+  }
+  .btn:hover { background: #222736; }
+  .btn.danger:hover { border-color: rgba(239,107,102,0.4); color: var(--danger); }
+  .btn.primary { background: #243049; border-color: rgba(110,168,255,0.25); }
+  .hdr {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 10px;
+  }
+  .hdr h3 { font-size: 14px; font-weight: 650; flex: 1; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 10px; color: var(--soft);
+  }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+  .dot.warn { background: var(--warn); }
+  .dot.bad { background: var(--danger); }
+  .ledger {
+    border: 1px solid var(--stroke); border-radius: 9px; overflow: hidden; background: var(--card);
+    margin-bottom: 10px;
+  }
+  .ledger-row {
+    display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+  }
+  .ledger-row:last-child { border-bottom: 0; }
+  .kind { font-family: var(--mono); font-size: 10px; font-weight: 700; width: 30px; }
+  .kind.api { color: var(--api); }
+  .kind.sub { color: var(--sub); }
+  .amount { font-family: var(--mono); font-weight: 650; font-size: 16px; margin-left: auto; }
+  .amount.api { color: var(--text); }
+  .amount.sub { color: var(--sub); }
+  .cap { font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .title { font-size: 12px; font-weight: 600; }
+  .section {
+    display: flex; align-items: center; gap: 8px; margin: 10px 0 6px;
+    font-size: 11px; color: var(--soft); font-weight: 600;
+  }
+  .section .count { color: var(--muted); font-family: var(--mono); font-weight: 500; }
+  .filters { display: flex; gap: 4px; margin-left: auto; }
+  .chip {
+    border: 0; background: transparent; color: var(--muted); font-size: 10px; font-weight: 600;
+    padding: 4px 8px; border-radius: 5px; cursor: pointer;
+  }
+  .chip.on { background: rgba(255,255,255,0.1); color: var(--text); }
+  table.keys { width: 100%; border-collapse: collapse; font-size: 11px; }
+  table.keys th {
+    text-align: left; color: var(--muted); font-weight: 550; font-size: 9px;
+    padding: 4px 6px 6px; border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  table.keys th.num, table.keys td.num { text-align: right; font-family: var(--mono); }
+  table.keys td { padding: 7px 6px; border-bottom: 1px solid rgba(255,255,255,0.04); vertical-align: top; }
+  table.keys tr { cursor: pointer; }
+  table.keys tr:hover td { background: rgba(255,255,255,0.03); }
+  table.keys tr.sel td { background: rgba(110,168,255,0.08); }
+  .eye { opacity: 0.45; border: 0; background: transparent; color: var(--text); cursor: pointer; }
+  .group {
+    border: 1px solid var(--stroke); border-radius: 8px; margin-bottom: 8px; overflow: hidden;
+    background: var(--card);
+  }
+  .group-h {
+    display: flex; align-items: center; gap: 8px; padding: 8px 10px; cursor: pointer;
+    background: #1a1e27;
+  }
+  .group-h:hover { background: #1f2430; }
+  .group-h .gname { font-size: 12px; font-weight: 600; flex: 1; }
+  .group-h .gmeta { font-size: 10px; color: var(--muted); font-family: var(--mono); }
+  .group-b { padding: 0 4px 4px; }
+  .back {
+    border: 0; background: #1a1e28; color: var(--soft); font-size: 11px; font-weight: 600;
+    padding: 5px 8px; border-radius: 6px; cursor: pointer; border: 1px solid var(--stroke);
+  }
+  .statgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0; }
+  .stat {
+    background: var(--card); border: 1px solid var(--stroke); border-radius: 8px; padding: 8px;
+  }
+  .stat .l { font-size: 9px; color: var(--muted); font-weight: 700; letter-spacing: 0.04em; }
+  .stat .v { font-family: var(--mono); font-size: 13px; font-weight: 650; margin-top: 3px; }
+  .bar {
+    height: 6px; background: rgba(255,255,255,0.06); border-radius: 99px; overflow: hidden; margin-top: 4px;
+  }
+  .bar > i { display: block; height: 100%; background: var(--ok); }
+  .bar.warn > i { background: var(--warn); }
+  .bar.over > i { background: var(--danger); }
+  .heatmap {
+    display: grid; grid-template-columns: repeat(13, 1fr); gap: 3px; margin-top: 8px;
+  }
+  .cell {
+    aspect-ratio: 1; border-radius: 3px; background: #1a1e27; cursor: pointer;
+    border: 1px solid transparent;
+  }
+  .cell:hover, .cell.on { border-color: rgba(110,168,255,0.5); }
+  .cell.l1 { background: #1e3a2f; }
+  .cell.l2 { background: #275c43; }
+  .cell.l3 { background: #2f8a58; }
+  .cell.l4 { background: #3ecf7a; }
+  .alert {
+    border-left: 2.5px solid var(--danger); background: #1c1516; border-radius: 8px;
+    padding: 8px 10px; margin: 8px 0; font-size: 11px;
+  }
+  .alert .t { color: var(--danger); font-weight: 700; font-size: 10px; letter-spacing: 0.05em; }
+  .toast {
+    position: absolute; right: 18px; bottom: 18px; width: 280px;
+    background: #1b1f28; border: 1px solid var(--stroke); border-radius: 10px;
+    padding: 10px 12px; font-size: 12px; box-shadow: 0 12px 40px rgba(0,0,0,0.45);
+    display: none;
+  }
+  .toast.show { display: block; animation: up .2s ease; }
+  @keyframes up { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .ctx {
+    position: fixed; z-index: 50; min-width: 200px; background: #1b1f28;
+    border: 1px solid var(--stroke); border-radius: 8px; padding: 4px;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.5); display: none;
+  }
+  .ctx button {
+    display: block; width: 100%; text-align: left; border: 0; background: transparent;
+    color: var(--text); font-size: 12px; padding: 8px 10px; border-radius: 6px; cursor: pointer;
+  }
+  .ctx button:hover { background: rgba(255,255,255,0.06); }
+  .spec {
+    background: var(--panel); border: 1px solid var(--stroke); border-radius: 14px;
+    padding: 16px 18px; font-size: 12.5px; line-height: 1.5; color: var(--soft);
+  }
+  .spec h4 { color: var(--text); font-size: 14px; margin-bottom: 6px; }
+  .spec ul { margin: 8px 0 0 16px; }
+  .spec li { margin: 4px 0; }
+  .spec code { font-family: var(--mono); font-size: 11px; color: var(--api); }
+  .rail {
+    display: flex; flex-direction: column; gap: 4px; width: 112px; flex-shrink: 0;
+    border-right: 1px solid var(--stroke); padding-right: 8px; margin-right: 8px;
+  }
+  .rail button {
+    border: 0; background: transparent; color: var(--muted); text-align: left;
+    font-size: 11px; font-weight: 600; padding: 8px 8px; border-radius: 7px; cursor: pointer;
+  }
+  .rail button.on { background: rgba(255,255,255,0.08); color: var(--text); }
+  .split { display: flex; gap: 0; min-height: 460px; }
+  .cards { display: grid; gap: 8px; }
+  .scard {
+    border: 1px solid var(--stroke); border-radius: 10px; padding: 12px 12px;
+    background: var(--card); cursor: pointer;
+  }
+  .scard:hover { border-color: rgba(224,168,74,0.45); background: #1c202a; }
+  .scard .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .scard .name { font-weight: 650; font-size: 12.5px; }
+  .scard .amt { font-family: var(--mono); color: var(--sub); font-weight: 650; font-size: 14px; white-space: nowrap; }
+  /* ===== Subscription Hub — rich visual system ===== */
+  .ico { width: 1em; height: 1em; display: inline-block; vertical-align: -0.15em; flex-shrink: 0; }
+  .ico-lg { width: 18px; height: 18px; }
+  .hub-hdr {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 12px;
+  }
+  .hub-hdr .mark {
+    width: 32px; height: 32px; border-radius: 10px;
+    background: linear-gradient(145deg, #2a3348, #1a2030);
+    border: 1px solid rgba(255,255,255,0.1);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.08);
+  }
+  .hub-hdr .mark svg { width: 16px; height: 16px; color: var(--api); }
+  .hub-hdr h3 { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; flex: 1; }
+  .hub-metrics {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px;
+  }
+  .metric-tile {
+    position: relative; overflow: hidden;
+    border-radius: 14px; padding: 12px 12px 11px;
+    border: 1px solid rgba(255,255,255,0.08);
+    background: linear-gradient(160deg, #1a2030 0%, #12161f 100%);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.04);
+  }
+  .metric-tile.api {
+    border-color: rgba(110,168,255,0.22);
+    background: linear-gradient(160deg, #182235 0%, #121820 100%);
+  }
+  .metric-tile.sub {
+    border-color: rgba(224,168,74,0.28);
+    background: linear-gradient(160deg, #241c12 0%, #18140f 100%);
+  }
+  .metric-tile .glow {
+    position: absolute; top: -20px; right: -16px; width: 70px; height: 70px;
+    border-radius: 50%; filter: blur(20px); opacity: 0.35; pointer-events: none;
+  }
+  .metric-tile.api .glow { background: #4d8cff; }
+  .metric-tile.sub .glow { background: #e0a84a; }
+  .metric-tile .top {
+    display: flex; align-items: center; gap: 7px; margin-bottom: 8px; position: relative;
+  }
+  .metric-tile .icon-box {
+    width: 26px; height: 26px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid transparent;
+  }
+  .metric-tile.api .icon-box {
+    background: rgba(110,168,255,0.15); border-color: rgba(110,168,255,0.25); color: #8cbcff;
+  }
+  .metric-tile.sub .icon-box {
+    background: rgba(224,168,74,0.15); border-color: rgba(224,168,74,0.28); color: #f0c878;
+  }
+  .metric-tile .icon-box svg { width: 14px; height: 14px; }
+  .metric-tile .mt-lbl {
+    font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--muted);
+  }
+  .metric-tile .mt-val {
+    font-family: var(--mono); font-size: 20px; font-weight: 700; letter-spacing: -0.03em;
+    position: relative;
+  }
+  .metric-tile.api .mt-val { color: #c5dcff; }
+  .metric-tile.sub .mt-val { color: #f5d089; }
+  .metric-tile .mt-sub {
+    font-size: 10px; color: var(--muted); margin-top: 3px; position: relative;
+  }
+  .subcard {
+    position: relative;
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 16px; padding: 12px 12px 11px;
+    background:
+      radial-gradient(120px 60px at 100% 0%, rgba(255,255,255,0.04), transparent 60%),
+      linear-gradient(180deg, #1a1f2b 0%, #141820 100%);
+    cursor: pointer; margin-bottom: 10px;
+    box-shadow: 0 1px 0 rgba(255,255,255,0.04), 0 10px 28px rgba(0,0,0,0.28);
+    transition: border-color .15s, transform .12s, box-shadow .15s;
+  }
+  .subcard:hover {
+    border-color: rgba(224,168,74,0.35);
+    transform: translateY(-1px);
+    box-shadow: 0 1px 0 rgba(255,255,255,0.05), 0 14px 32px rgba(0,0,0,0.38), 0 0 0 1px rgba(224,168,74,0.08);
+  }
+  .subcard .row1 {
+    display: grid; grid-template-columns: 44px minmax(0,1fr) auto; gap: 11px; align-items: center;
+  }
+  .subcard .avatar {
+    width: 48px; height: 48px; border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    position: relative; overflow: hidden;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.35), 0 0 0 1px rgba(255,255,255,0.1);
+    background: #1a1e28;
+  }
+  .subcard .avatar img.photo {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+  }
+  .subcard .avatar .letter {
+    font-weight: 800; font-size: 15px; letter-spacing: -0.02em; z-index: 1;
+    display: none;
+  }
+  .subcard .avatar.no-photo .letter { display: flex; }
+  .subcard .avatar.no-photo img.photo { display: none; }
+  .subcard .avatar .provider-badge {
+    position: absolute; right: -3px; bottom: -3px;
+    width: 18px; height: 18px; border-radius: 6px;
+    background: #0e1118; border: 1.5px solid rgba(255,255,255,0.14);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 2; box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+  }
+  .subcard .avatar .provider-badge svg { width: 10px; height: 10px; }
+  .subcard .avatar .provider-badge.google { color: #8ab4f8; background: #171a22; }
+  .subcard .avatar .provider-badge.microsoft { color: #61c2ff; }
+  .subcard .avatar .provider-badge.github { color: #ddd; }
+  .subcard .avatar.g0 { background: linear-gradient(145deg, #3d6bb8, #1e3a6e); color: #d6e6ff; }
+  .subcard .avatar.g1 { background: linear-gradient(145deg, #2f9b64, #145a38); color: #d4ffe8; }
+  .subcard .avatar.g2 { background: linear-gradient(145deg, #c4892a, #7a4e12); color: #fff0cc; }
+  .subcard .avatar.g3 { background: linear-gradient(145deg, #8b5cc7, #4a2d78); color: #f0e0ff; }
+  .subcard .email {
+    font-family: var(--mono); font-size: 12.5px; font-weight: 700;
+    color: var(--text); letter-spacing: -0.02em;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    min-width: 0;
+  }
+  .subcard .meta-row {
+    display: flex; align-items: center; gap: 6px; margin-top: 5px; flex-wrap: wrap;
+  }
+  .subcard .meta-chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 10px; font-weight: 600; color: var(--soft);
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 6px; padding: 2px 7px;
+  }
+  .subcard .meta-chip svg { width: 10px; height: 10px; opacity: 0.85; }
+  .subcard .meta-chip.plan {
+    color: #f0c878; background: rgba(224,168,74,0.1); border-color: rgba(224,168,74,0.22);
+  }
+  .subcard .amt-col { text-align: right; padding-left: 4px; }
+  .subcard .amt-col .amt {
+    display: block; font-family: var(--mono); color: #f0c878;
+    font-weight: 750; font-size: 16px; letter-spacing: -0.03em;
+    text-shadow: 0 0 20px rgba(224,168,74,0.25);
+  }
+  .subcard .amt-col .hint {
+    display: inline-flex; align-items: center; gap: 3px;
+    font-size: 9.5px; color: var(--muted); margin-top: 3px;
+  }
+  .subcard .amt-col .hint svg { width: 10px; height: 10px; }
+  .subcard .chev {
+    position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+    opacity: 0; transition: opacity .12s; color: var(--muted);
+  }
+  .subcard:hover .chev { opacity: 0.55; }
+  .subcard .chev svg { width: 14px; height: 14px; }
+  .subcard .share {
+    margin-top: 10px; display: flex; align-items: center; gap: 8px;
+  }
+  .subcard .share-track {
+    flex: 1; height: 4px; border-radius: 99px;
+    background: rgba(255,255,255,0.06); overflow: hidden;
+  }
+  .subcard .share-track > i {
+    display: block; height: 100%; border-radius: 99px;
+    background: linear-gradient(90deg, #c4892a, #f0c878);
+    box-shadow: 0 0 8px rgba(224,168,74,0.45);
+  }
+  .subcard .share-pct {
+    font-family: var(--mono); font-size: 10px; font-weight: 650; color: var(--muted); min-width: 32px; text-align: right;
+  }
+  .subcard .spark {
+    display: flex; align-items: flex-end; gap: 2px; height: 18px; margin-top: 8px; opacity: 0.7;
+  }
+  .subcard .spark span {
+    flex: 1; border-radius: 2px 2px 0 0;
+    background: linear-gradient(180deg, rgba(224,168,74,0.85), rgba(224,168,74,0.2));
+    min-height: 3px;
+  }
+  .hub-section-title {
+    display: flex; align-items: center; gap: 8px;
+    margin: 2px 0 10px; font-size: 11px; font-weight: 700; color: var(--soft);
+  }
+  .hub-section-title .sec-ico {
+    width: 22px; height: 22px; border-radius: 7px;
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.07);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .hub-section-title .sec-ico svg { width: 12px; height: 12px; color: var(--soft); }
+  .hub-section-title span.count {
+    margin-left: auto; color: var(--muted); font-weight: 500; font-family: var(--mono); font-size: 10px;
+  }
+  .hub-live {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 10px; font-weight: 650; color: var(--ok);
+    background: rgba(79,209,139,0.08); border: 1px solid rgba(79,209,139,0.2);
+    border-radius: 999px; padding: 4px 9px 4px 7px;
+  }
+  .hub-live .pulse {
+    width: 7px; height: 7px; border-radius: 50%; background: var(--ok);
+    box-shadow: 0 0 0 0 rgba(79,209,139,0.5);
+    animation: pulse 1.6s ease infinite;
+  }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(79,209,139,0.45); }
+    70% { box-shadow: 0 0 0 7px rgba(79,209,139,0); }
+    100% { box-shadow: 0 0 0 0 rgba(79,209,139,0); }
+  }
+  .vendor-row {
+    display: flex; align-items: center; gap: 10px; padding: 9px 10px;
+    border-radius: 12px; border: 1px solid rgba(255,255,255,0.06);
+    background: linear-gradient(180deg, #181c25, #141820);
+    margin-bottom: 7px; cursor: pointer;
+  }
+  .vendor-row:hover { border-color: rgba(110,168,255,0.25); }
+  .vendor-row .v-ico {
+    width: 30px; height: 30px; border-radius: 9px;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 11px;
+  }
+  .vendor-row .v-ico.ant { background: rgba(224,120,80,0.15); color: #f0a878; border: 1px solid rgba(224,120,80,0.25); }
+  .vendor-row .v-ico.oai { background: rgba(110,200,170,0.12); color: #8fe0c4; border: 1px solid rgba(110,200,170,0.22); }
+  .plan-chip {
+    display: inline-block; font-size: 9px; font-weight: 700; letter-spacing: 0.04em;
+    color: var(--soft); background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.08); border-radius: 5px;
+    padding: 2px 7px; margin-right: 5px; text-transform: uppercase;
+  }
+  .muted { color: var(--muted); }
+  .mono { font-family: var(--mono); }
+  .linkish { color: var(--api); background: none; border: 0; cursor: pointer; font-size: 11px; }
+  .empty { color: var(--muted); font-size: 11px; padding: 12px 4px; }
+  .rowline {
+    display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 7px; cursor: pointer;
+  }
+  .rowline:hover { background: rgba(255,255,255,0.04); }
+  .input {
+    width: 100%; background: #0f1218; border: 1px solid var(--stroke); color: var(--text);
+    border-radius: 7px; padding: 8px 10px; font-size: 12px; margin: 6px 0 10px;
+  }
+  .kv { display: grid; grid-template-columns: 90px 1fr; gap: 6px 8px; font-size: 11px; }
+  .kv .k { color: var(--muted); }
+  .kv .v { font-family: var(--mono); }
+  .seg {
+    display: inline-flex; background: #151922; border: 1px solid var(--stroke); border-radius: 8px; padding: 2px;
+  }
+  .seg button {
+    border: 0; background: transparent; color: var(--muted); font-size: 10px; font-weight: 650;
+    padding: 5px 9px; border-radius: 6px; cursor: pointer;
+  }
+  .seg button.on { background: #2a3142; color: var(--text); }
+</style>
+</head>
+<body>
+  <h1>SpendTracker — 5 fully functioning mockups</h1>
+  <p class="lede">
+    Each mockup is interactive (click menubar badge, rows, filters, right‑click keys, open history).
+    Live-shaped fixture data: API bill <b class="mono">$0</b>, subscription shadow <b class="mono">≈$341.09</b>,
+    three Claude accounts from Session Manager, OpenRouter API key, vendor accounts + budgets, 90‑day history, health/drift.
+  </p>
+
+  <div class="matrix" id="matrix"></div>
+
+  <div class="tabs" id="tabs"></div>
+  <div id="stages"></div>
+  <div class="ctx" id="ctx"></div>
+
+<script>
+/* ========== Fixture: mirrors live backend surfaces ========== */
+const FEATURES = [
+  ["Menubar API-only $", "M1","M2","M3","M4","M5"],
+  ["Proxy LIVE / STALE / OFF", "M1","M2","M3","M4","M5"],
+  ["API bill vs SUB shadow", "M1","M2","M3","M4","M5"],
+  ["Multi-subscription split (SM)", "M1","M2","M3","M4","M5"],
+  ["Key table req/tok/$", "M1","M2","M3","M4","M5"],
+  ["Filter All / API / SUB", "M1","M2","M3","M4","M5"],
+  ["Track / untrack key", "M1","M2","M3","M4","M5"],
+  ["Reclassify API ↔ SUB", "M1","M2","M3","M4","M5"],
+  ["Label / rename key", "M1","M2","M3","M4","M5"],
+  ["Vendor accounts + budgets", "M1","M2","M3","M4","M5"],
+  ["Account drill (MTD/EOM/WoW)", "M1","M2","M3","M4","M5"],
+  ["Mute key / discard account", "M1","M2","M3","M4","M5"],
+  ["Key detail + 7d trend", "M1","M2","M3","M4","M5"],
+  ["90-day history heatmap", "M1","M2","M3","M4","M5"],
+  ["Drift / auth error surface", "M1","M2","M3","M4","M5"],
+  ["Burn rate", "M1","M2","M3","M4","M5"],
+  ["Reset day / Quit", "M1","M2","M3","M4","M5"],
+];
+
+const DB = {
+  proxy: { running: true, stale: false, port: 7778, burnCpm: 12.4 },
+  reconcileAge: "2 min ago",
+  apiUSD: 0.00000516,
+  subUSD: 341.09,
+  subTokens: 28014621,
+  drift: false,
+  authError: null,
+  // Subscriptions = Claude logins (Session Manager sessions).
+  // IDENTITY = EMAIL ONLY (never org name). Emails from operator mailboxes + SM.
+  // 3 distinct routing JWT subs ↔ 3 Claude sessions; mail accounts on this Mac:
+  //   antoniomastropaolo1@gmail.com · amastro1996@gmail.com · aura.se.lab@gmail.com · amastropaolo@wm.edu
+  subscriptions: [
+    {
+      id: "claude:org:697c6fe7-48a9-47ad-9595-406f0372d104",
+      smSessionId: "9A6320A4-5DF7-4AB8-8E9E-CDECF630B450",
+      jwtSub: "13d59fce-8a21-4872-b113-0cd13fa106df",
+      email: "amastro1996@gmail.com",
+      shortId: "697c6fe7",
+      source: "session-manager",
+      provider: "claude",
+      plan: "Max",
+      usd: 228.84,
+      tokens: 14613318,
+      keys: ["73d6ac6c"],
+      color: 2,
+      // Real photo: Google profile not public → public headshot + unavatar chain
+      photo: "avatars/thumb-amastro1996.jpg",
+      photoRemote: "https://unavatar.io/amastro1996@gmail.com",
+      photoProvider: "google",
+    },
+    {
+      id: "claude:org:b4174b21-b5f6-43fa-9fcd-0772f84f6a80",
+      smSessionId: "4788B484-6A23-4962-95F1-801E2043A932",
+      jwtSub: "a378d62e-59e8-436c-8500-95e37bd5a972",
+      email: "aura.se.lab@gmail.com",
+      shortId: "b4174b21",
+      source: "session-manager",
+      provider: "claude",
+      plan: "Max",
+      usd: 111.52,
+      tokens: 7173262,
+      keys: ["7a21b662"],
+      color: 1,
+      photo: "avatars/thumb-aura.se.lab.jpg",
+      photoRemote: "https://unavatar.io/aura.se.lab@gmail.com",
+      photoProvider: "google",
+    },
+    {
+      id: "claude:org:d7e51162-0617-4956-b413-e5183cdf4c2d",
+      smSessionId: "114CEA9F-E32B-43A9-9E07-1DFEBF4260CC",
+      jwtSub: "8e95b72a-64c2-4cb2-9d61-f74f7a48d634",
+      email: "antoniomastropaolo1@gmail.com",
+      shortId: "d7e51162",
+      source: "session-manager",
+      provider: "claude",
+      plan: "Team",
+      usd: 0.73,
+      tokens: 1600000,
+      keys: ["aa89f6e1","1edbec54","ca81ff2c","134c0034","884a6f0c","54bd9049","974a4045"],
+      color: 0,
+      photo: "avatars/thumb-antoniomastropaolo1.jpg",
+      photoRemote: "https://unavatar.io/antoniomastropaolo1@gmail.com",
+      photoProvider: "google",
+    },
+  ],
+  keys: [
+    { id: "73d6ac6c", tail: "MAAA", provider: "anthropic", kind: "subscription", tracked: true, label: "Claude Code · Individual", subId: "claude:org:697c6fe7-48a9-47ad-9595-406f0372d104", usd: 228.84, req: 352, tok: 14613318 },
+    { id: "7a21b662", tail: "LAAA", provider: "anthropic", kind: "subscription", tracked: true, label: "Claude Code · Individual", subId: "claude:org:b4174b21-b5f6-43fa-9fcd-0772f84f6a80", usd: 111.52, req: 176, tok: 7173262 },
+    { id: "aa89f6e1", tail: "sgAA", provider: "anthropic", kind: "subscription", tracked: true, label: "claude_code_key_…zsmj", subId: "claude:org:d7e51162-0617-4956-b413-e5183cdf4c2d", usd: 0.73, req: 814, tok: 1600000 },
+    { id: "1edbec54", tail: "jwAA", provider: "anthropic", kind: "subscription", tracked: true, label: null, subId: "claude:org:d7e51162-0617-4956-b413-e5183cdf4c2d", usd: 0, req: 1872, tok: 2700000 },
+    { id: "ca81ff2c", tail: "fwAA", provider: "anthropic", kind: "subscription", tracked: true, label: null, subId: "claude:org:d7e51162-0617-4956-b413-e5183cdf4c2d", usd: 0, req: 798, tok: 788600 },
+    { id: "134c0034", tail: "1QAA", provider: "anthropic", kind: "subscription", tracked: true, label: null, subId: "claude:org:d7e51162-0617-4956-b413-e5183cdf4c2d", usd: 0, req: 723, tok: 644400 },
+    { id: "884a6f0c", tail: "wAAA", provider: "anthropic", kind: "subscription", tracked: true, label: null, subId: "claude:org:d7e51162-0617-4956-b413-e5183cdf4c2d", usd: 0, req: 585, tok: 510000 },
+    { id: "54bd9049", tail: "cwAA", provider: "anthropic", kind: "subscription", tracked: true, label: null, subId: "claude:org:d7e51162-0617-4956-b413-e5183cdf4c2d", usd: 0, req: 351, tok: 290000 },
+    { id: "974a4045", tail: "vAAA", provider: "anthropic", kind: "subscription", tracked: true, label: null, subId: "claude:org:d7e51162-0617-4956-b413-e5183cdf4c2d", usd: 0, req: 2, tok: 1200 },
+    { id: "074c9a6c", tail: "e766", provider: "openrouter", kind: "api", tracked: false, label: "hard-retrieval bench", subId: null, usd: 0.00000516, req: 3, tok: 4200 },
+  ],
+  showUntracked: false,
+  accounts: [
+    { id: "ant-personal", label: "Anthropic · Personal", provider: "anthropic", yest: 0, mtd: 12.4, eom: 48, wow: -0.12,
+      budgets: { daily: 15, monthly: 350 }, today: 0.4, error: null,
+      workspaces: [{ id: "ws1", label: "Claude Code", usd: 0 }],
+      keys: [{ id: "k1", tail: "6wAA", label: "claude_code_key_rdtc", usd: 0, muted: false }] },
+    { id: "oai-personal", label: "OpenAI · Personal", provider: "openai", yest: 0, mtd: 3.1, eom: 12, wow: 0.08,
+      budgets: { daily: 8, monthly: 150 }, today: 0.1, error: null,
+      workspaces: [{ id: "p1", label: "Default project", usd: 0 }],
+      keys: [{ id: "ok1", tail: "x9f2", label: "main", usd: 0, muted: false }] },
+  ],
+  history: Array.from({ length: 90 }, (_, i) => {
+    const d = new Date(Date.UTC(2026, 4, 10 + i));
+    const iso = d.toISOString().slice(0, 10);
+    const usd = Math.max(0, Math.sin(i / 5) * 40 + 30 + (i % 7 === 0 ? 80 : 0));
+    return { date: iso, usd: Math.round(usd * 100) / 100 };
+  }),
+};
+
+const MOCKS = [
+  { id: "M1", name: "1 · Finance Ledger", blurb: "Table-first bank statement. Subscriptions as ledger groups. Every action on rows / context menu." },
+  { id: "M2", name: "2 · Subscription Hub", blurb: "Email-only identity (never org name). One card per Claude login; shadow $; drill into keys. API bill separate." },
+  { id: "M3", name: "3 · Ops Console", blurb: "Tabs: Overview · Keys · Accounts · History · Health. Full backend surface as operator console." },
+  { id: "M4", name: "4 · Master–Detail", blurb: "Left list (keys/accounts), right inspector for budgets, reclassify, mute, trend." },
+  { id: "M5", name: "5 · Status Rail", blurb: "Left rail nav + content. Dense status for proxy, drift, burn, reconcile." },
+];
+
+/* ========== State per mock ========== */
+const S = {};
+MOCKS.forEach(m => {
+  S[m.id] = {
+    open: true,
+    view: "overview", // overview | accounts | account | key | history | health | sub
+    filter: "all",
+    selectedKey: null,
+    selectedAccount: null,
+    selectedSub: null,
+    historyDay: null,
+    rail: "overview",
+    toast: null,
+    showUntracked: false,
+    keysExpanded: false,
+  };
+});
+
+function money(n, approx = false) {
+  if (n >= 0.01) return (approx ? "≈" : "") + "$" + n.toFixed(2);
+  if (n > 0) return (approx ? "≈" : "") + "$" + n.toFixed(6);
+  return (approx ? "≈" : "") + "$0";
+}
+function tok(n) {
+  if (n >= 1e6) return (n / 1e6).toFixed(1) + "M";
+  if (n >= 1e3) return (n / 1e3).toFixed(1) + "K";
+  return String(n);
+}
+function keyName(k) {
+  return k.label || ("…" + k.tail);
+}
+/** Identity is EMAIL ONLY — never org name. */
+function subEmail(s) {
+  if (!s) return "unknown@…";
+  if (s.email && s.email.includes("@")) return s.email;
+  if (s.accountLabel && s.accountLabel.includes("@")) return s.accountLabel;
+  return "unknown@…";
+}
+function subMonogram(s) {
+  const e = subEmail(s);
+  const local = e.split("@")[0] || "?";
+  return local[0].toUpperCase();
+}
+/** Resolve photo URL for an email account — local cache, then unavatar (Google/Gravatar/etc). */
+function photoUrls(s) {
+  const em = subEmail(s);
+  const local = (s && s.photo) || null;
+  const remote = (s && s.photoRemote) || (em.includes("@") ? `https://unavatar.io/${encodeURIComponent(em)}` : null);
+  // provider-specific extras for famous hosts
+  const extras = [];
+  if (em.endsWith("@gmail.com") || em.endsWith("@googlemail.com")) {
+    extras.push(`https://unavatar.io/google/${encodeURIComponent(em)}`);
+  }
+  if (em.endsWith("@wm.edu") || em.endsWith("@outlook.com") || em.endsWith("@hotmail.com")) {
+    extras.push(`https://unavatar.io/${encodeURIComponent(em)}`);
+  }
+  const localPart = em.split("@")[0];
+  extras.push(`https://unavatar.io/github/${encodeURIComponent(localPart)}`);
+  extras.push(`https://github.com/${encodeURIComponent(localPart)}.png?size=128`);
+  return [local, remote, ...extras].filter(Boolean);
+}
+function providerBadge(s) {
+  const em = subEmail(s);
+  if (em.endsWith("@gmail.com") || em.endsWith("@googlemail.com")) {
+    return `<span class="provider-badge google" title="Google">${ICO.mail}</span>`;
+  }
+  if (em.endsWith("@wm.edu") || em.includes("outlook") || em.includes("hotmail")) {
+    return `<span class="provider-badge microsoft" title="Microsoft">${ICO.building}</span>`;
+  }
+  return `<span class="provider-badge" title="Email">${ICO.mail}</span>`;
+}
+function avatarHTML(s, g) {
+  const urls = photoUrls(s);
+  const primary = urls[0] || "";
+  const chain = urls.slice(1);
+  // onerror walks the chain via data-fallback-list
+  const fallbacks = chain.map(u => u.replace(/"/g, "")).join("|");
+  return `
+  <div class="avatar g${g}" data-avatar-root>
+    <img class="photo" src="${primary}" alt=""
+      data-fallbacks="${fallbacks}"
+      onerror="avatarFallback(this)" />
+    <span class="letter">${subMonogram(s)}</span>
+    ${providerBadge(s)}
+  </div>`;
+}
+function avatarFallback(img) {
+  const list = (img.dataset.fallbacks || "").split("|").filter(Boolean);
+  if (list.length) {
+    img.dataset.fallbacks = list.slice(1).join("|");
+    img.src = list[0];
+    return;
+  }
+  const root = img.closest("[data-avatar-root]");
+  if (root) root.classList.add("no-photo");
+  img.style.display = "none";
+}
+// expose for inline onerror
+window.avatarFallback = avatarFallback;
+/* Inline SVG icons — restored / expanded visual language */
+const ICO = {
+  card: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>`,
+  spark: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/></svg>`,
+  mail: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>`,
+  key: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M12 15h9v-3h-3v-2h-3"/></svg>`,
+  tok: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9 10h6M9 14h6"/></svg>`,
+  chev: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>`,
+  shadow: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="12" r="6"/><path d="M14.5 7.5a6 6 0 010 9"/></svg>`,
+  live: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12a7 7 0 0114 0"/><path d="M8 12a4 4 0 018 0"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>`,
+  users: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="3"/><path d="M22 21v-2a4 4 0 00-3-3.87M16 3.13a3 3 0 010 5.74"/></svg>`,
+  building: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg>`,
+  reset: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 109-9"/><path d="M3 4v5h5"/></svg>`,
+  power: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v10"/><path d="M6.3 6.3a8 8 0 1011.4 0"/></svg>`,
+  health: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 7-4-14-3 7H2"/></svg>`,
+  hub: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/></svg>`,
+};
+function sparkBars(seed) {
+  // deterministic mini bars from email/usd
+  const bars = [];
+  let x = (seed || 1) * 9973;
+  for (let i = 0; i < 12; i++) {
+    x = (x * 16807) % 2147483647;
+    const h = 25 + (x % 75);
+    bars.push(`<span style="height:${h}%"></span>`);
+  }
+  return bars.join("");
+}
+function subCardHTML(s, idx = 0) {
+  const em = subEmail(s);
+  const g = (s.color != null ? s.color : idx) % 4;
+  const share = DB.subUSD > 0 ? Math.round((s.usd / DB.subUSD) * 100) : 0;
+  const seed = em.split("").reduce((a, c) => a + c.charCodeAt(0), 0) + Math.round(s.usd);
+  return `
+  <div class="subcard" data-act="open-sub" data-id="${s.id}" title="${em}">
+    <div class="row1">
+      ${avatarHTML(s, g)}
+      <div style="min-width:0">
+        <div class="email">${em}</div>
+        <div class="meta-row">
+          <span class="meta-chip plan">${ICO.spark} ${s.plan || "SUB"}</span>
+          <span class="meta-chip">${ICO.key} ${s.keys.length}</span>
+          <span class="meta-chip">${ICO.tok} ${tok(s.tokens)}</span>
+        </div>
+      </div>
+      <div class="amt-col">
+        <span class="amt">${money(s.usd, true)}</span>
+        <div class="hint">${ICO.shadow} not a bill</div>
+      </div>
+    </div>
+    <div class="share">
+      <div class="share-track"><i style="width:${share}%"></i></div>
+      <div class="share-pct">${share}%</div>
+    </div>
+    <div class="spark">${sparkBars(seed)}</div>
+    <div class="chev">${ICO.chev}</div>
+  </div>`;
+}
+function hubMetricsHTML() {
+  return `
+  <div class="hub-metrics">
+    <div class="metric-tile api">
+      <div class="glow"></div>
+      <div class="top">
+        <div class="icon-box">${ICO.card}</div>
+        <div class="mt-lbl">API bill</div>
+      </div>
+      <div class="mt-val">${money(DB.apiUSD)}</div>
+      <div class="mt-sub">pay-as-you-go · real $</div>
+    </div>
+    <div class="metric-tile sub">
+      <div class="glow"></div>
+      <div class="top">
+        <div class="icon-box">${ICO.spark}</div>
+        <div class="mt-lbl">SUB shadow</div>
+      </div>
+      <div class="mt-val">${money(DB.subUSD, true)}</div>
+      <div class="mt-sub">${DB.subscriptions.length} emails · not a bill</div>
+    </div>
+  </div>`;
+}
+function filteredKeys(st) {
+  return DB.keys
+    .filter(k => st.showUntracked || k.tracked)
+    .filter(k => st.filter === "all" || (st.filter === "api" ? k.kind === "api" : k.kind === "subscription"))
+    .sort((a, b) => (b.tracked - a.tracked) || (b.usd - a.usd) || (b.req - a.req));
+}
+function toast(mid, msg) {
+  S[mid].toast = msg;
+  render();
+  setTimeout(() => { if (S[mid].toast === msg) { S[mid].toast = null; render(); } }, 2200);
+}
+function setKind(mid, id, kind) {
+  const k = DB.keys.find(x => x.id === id);
+  if (!k) return;
+  k.kind = kind;
+  toast(mid, `Key …${k.tail} → ${kind === "api" ? "API (real bill)" : "SUB (shadow)"}`);
+}
+function toggleTrack(mid, id) {
+  const k = DB.keys.find(x => x.id === id);
+  if (!k) return;
+  k.tracked = !k.tracked;
+  toast(mid, k.tracked ? `Tracking …${k.tail}` : `Stopped tracking …${k.tail}`);
+}
+function renameKey(mid, id) {
+  const k = DB.keys.find(x => x.id === id);
+  if (!k) return;
+  const v = prompt("Label for key …" + k.tail, k.label || "");
+  if (v === null) return;
+  k.label = v.trim() || null;
+  toast(mid, "Label saved");
+  render();
+}
+
+/* ========== Shared chrome bits ========== */
+function statusPill() {
+  const p = DB.proxy;
+  if (!p.running) return `<span class="pill"><span class="dot bad"></span>Offline · :${p.port}</span>`;
+  if (p.stale) return `<span class="pill"><span class="dot warn"></span>Stale · :${p.port}</span>`;
+  return `<span class="pill"><span class="dot"></span>Live · ${DB.reconcileAge}</span>`;
+}
+function splitStrip() {
+  return `
+  <div class="ledger">
+    <div class="ledger-row">
+      <span class="kind api">API</span>
+      <div><div class="title">Real bill</div><div class="cap">Pay-as-you-go · money spent</div></div>
+      <div class="amount api">${money(DB.apiUSD)}</div>
+    </div>
+    <div class="ledger-row">
+      <span class="kind sub">SUB</span>
+      <div><div class="title">Subscription shadow</div><div class="cap">${tok(DB.subTokens)} tokens · not a bill</div></div>
+      <div class="amount sub">${money(DB.subUSD, true)}</div>
+    </div>
+  </div>`;
+}
+function filters(mid, st) {
+  const untracked = DB.keys.filter(k => !k.tracked).length;
+  return `
+  <div class="section">
+    <span>Keys</span><span class="count">${filteredKeys(st).length}</span>
+    <div class="filters">
+      ${["all","api","sub"].map(f => `<button class="chip ${st.filter===f?"on":""}" data-act="filter" data-f="${f}">${f.toUpperCase()}</button>`).join("")}
+    </div>
+    ${untracked ? `<button class="linkish" data-act="toggle-untracked">${st.showUntracked ? "Hide untracked" : "+" + untracked + " untracked"}</button>` : ""}
+  </div>`;
+}
+function keysTable(mid, st, keys) {
+  const list = st.keysExpanded ? keys : keys.slice(0, 6);
+  const more = keys.length - list.length;
+  if (!keys.length) return `<div class="empty">No keys for this filter.</div>`;
+  return `
+  <div class="ledger" style="padding:4px 0 0">
+    <table class="keys">
+      <thead><tr>
+        <th>Type</th><th>Key</th><th class="num">Req</th><th class="num">Tok</th><th class="num">Amount</th><th></th>
+      </tr></thead>
+      <tbody>
+        ${list.map(k => `
+          <tr class="${st.selectedKey===k.id?"sel":""}" data-act="open-key" data-id="${k.id}" data-ctx="${k.id}">
+            <td><span class="kind ${k.kind==="api"?"api":"sub"}">${k.kind==="api"?"API":"SUB"}</span></td>
+            <td>
+              <div class="mono" style="font-weight:600">${keyName(k)}</div>
+              <div class="cap">${k.provider}${k.subId ? " · " + (() => { const s = DB.subscriptions.find(x=>x.id===k.subId); return s ? subEmail(s) : ""; })() : ""}</div>
+            </td>
+            <td class="num">${k.req.toLocaleString()}</td>
+            <td class="num">${tok(k.tok)}</td>
+            <td class="num" style="color:${k.kind==="subscription"?"var(--sub)":"var(--text)"}">${money(k.usd, k.kind==="subscription")}</td>
+            <td><button class="eye" data-act="track" data-id="${k.id}" title="Track/untrack">${k.tracked ? "👁" : "🚫"}</button></td>
+          </tr>`).join("")}
+      </tbody>
+    </table>
+    ${more > 0 ? `<div style="text-align:center;padding:6px"><button class="linkish" data-act="expand-keys">Show ${more} more keys</button></div>` : ""}
+    ${st.keysExpanded && keys.length > 6 ? `<div style="text-align:center;padding:6px"><button class="linkish" data-act="collapse-keys">Show fewer</button></div>` : ""}
+  </div>
+  <div class="cap" style="margin:6px 2px 0">Right‑click a key: reclassify · track · rename</div>`;
+}
+function subGroups(mid, st) {
+  return DB.subscriptions.map(sub => {
+    const keys = filteredKeys(st).filter(k => k.subId === sub.id);
+    const open = st.selectedSub === sub.id;
+    const em = subEmail(sub);
+    return `
+    <div class="group">
+      <div class="group-h" data-act="toggle-sub" data-id="${sub.id}">
+        <span class="kind sub">SUB</span>
+        <div class="gname" style="min-width:0">
+          <div style="font-family:var(--mono);font-size:11px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${em}</div>
+        </div>
+        <div class="gmeta">${keys.length} keys · ${money(sub.usd, true)}</div>
+      </div>
+      ${open ? `<div class="group-b">${keysTable(mid, st, keys)}</div>` : ""}
+    </div>`;
+  }).join("") + (() => {
+    const apiKeys = filteredKeys(st).filter(k => k.kind === "api" || !k.subId && k.kind==="api");
+    const pureApi = filteredKeys(st).filter(k => k.kind === "api");
+    if (!pureApi.length && st.filter !== "api") return "";
+    return `
+    <div class="group">
+      <div class="group-h" data-act="toggle-sub" data-id="api-bill">
+        <span class="kind api">API</span>
+        <div class="gname">Pay-as-you-go keys</div>
+        <div class="gmeta">${pureApi.length} keys · ${money(DB.apiUSD)}</div>
+      </div>
+      ${st.selectedSub==="api-bill" ? `<div class="group-b">${keysTable(mid, st, pureApi)}</div>` : ""}
+    </div>`;
+  })();
+}
+function accountsList(mid) {
+  return `
+  <div class="section"><span>Vendor accounts</span></div>
+  <div class="ledger">
+    ${DB.accounts.map(a => `
+      <div class="rowline" data-act="open-account" data-id="${a.id}">
+        <span class="kind api">${a.provider.slice(0,3).toUpperCase()}</span>
+        <div style="flex:1">
+          <div class="title">${a.label}</div>
+          <div class="cap">today ${money(a.today)} · mtd ${money(a.mtd)} · budget ${money(a.budgets.daily)}/day</div>
+        </div>
+        <div class="mono muted">${money(a.yest)}</div>
+        <span class="muted">›</span>
+      </div>`).join("")}
+  </div>
+  <button class="linkish" style="margin-top:8px" data-act="open-history">Open 90-day history →</button>`;
+}
+function accountView(mid, st) {
+  const a = DB.accounts.find(x => x.id === st.selectedAccount);
+  if (!a) return `<div class="empty">Account not found</div>`;
+  const dayFrac = Math.min(a.today / a.budgets.daily, 1.2);
+  const monFrac = Math.min(a.mtd / a.budgets.monthly, 1.2);
+  return `
+  <div class="hdr">
+    <button class="back" data-act="go" data-view="overview">← Overview</button>
+    <h3>${a.label}</h3>
+  </div>
+  <div class="ledger">
+    <div class="ledger-row">
+      <div><div class="title">Yesterday · vendor</div><div class="cap">${a.provider}</div></div>
+      <div class="amount">${money(a.yest)}</div>
+    </div>
+  </div>
+  <div class="statgrid">
+    <div class="stat"><div class="l">MTD</div><div class="v">${money(a.mtd)}</div></div>
+    <div class="stat"><div class="l">EOM</div><div class="v">~${money(a.eom)}</div></div>
+    <div class="stat"><div class="l">WoW</div><div class="v" style="color:${a.wow>0?"var(--danger)":"var(--ok)"}">${a.wow>0?"+":""}${Math.round(a.wow*100)}%</div></div>
+  </div>
+  <div class="ledger" style="padding:10px 12px">
+    <div class="title">Budget · daily</div>
+    <div class="cap">${money(a.today)} of ${money(a.budgets.daily)}</div>
+    <div class="bar ${dayFrac>1?"over":dayFrac>0.8?"warn":""}"><i style="width:${Math.min(dayFrac,1)*100}%"></i></div>
+    <div class="title" style="margin-top:10px">Budget · monthly</div>
+    <div class="cap">${money(a.mtd)} of ${money(a.budgets.monthly)}</div>
+    <div class="bar ${monFrac>1?"over":monFrac>0.8?"warn":""}"><i style="width:${Math.min(monFrac,1)*100}%"></i></div>
+  </div>
+  <div class="section">Workspaces</div>
+  <div class="ledger">
+    ${a.workspaces.map(w => `<div class="rowline"><div style="flex:1">${w.label}</div><span class="mono">${money(w.usd)}</span></div>`).join("")}
+  </div>
+  <div class="section">Keys</div>
+  <div class="ledger">
+    ${a.keys.map(k => `
+      <div class="rowline">
+        <span class="mono">…${k.tail}</span>
+        <span class="muted" style="flex:1">${k.label||""}</span>
+        <button class="chip ${k.muted?"on":""}" data-act="mute-key" data-aid="${a.id}" data-kid="${k.id}">${k.muted?"Muted":"Mute"}</button>
+      </div>`).join("")}
+  </div>
+  <button class="btn danger" style="margin-top:10px;width:100%" data-act="discard-account" data-id="${a.id}">Discard account from tracking</button>`;
+}
+function keyView(mid, st) {
+  const k = DB.keys.find(x => x.id === st.selectedKey);
+  if (!k) return `<div class="empty">Key not found</div>`;
+  const sub = DB.subscriptions.find(s => s.id === k.subId);
+  const trend = [0.2,0.4,0.3,0.7,0.5,0.9,1].map((v,i) =>
+    `<div style="flex:1;height:${20+v*36}px;background:${k.kind==="api"?"var(--api)":"var(--sub)"};opacity:${0.35+v*0.5};border-radius:3px 3px 0 0"></div>`).join("");
+  return `
+  <div class="hdr">
+    <button class="back" data-act="go" data-view="overview">← Overview</button>
+    <h3 class="mono">…${k.tail}</h3>
+  </div>
+  <div class="ledger">
+    <div class="ledger-row">
+      <span class="kind ${k.kind==="api"?"api":"sub"}">${k.kind==="api"?"API":"SUB"}</span>
+      <div><div class="title">${keyName(k)}</div><div class="cap">${k.kind==="subscription"?"Shadow · not a bill":"Real bill"}</div></div>
+      <div class="amount ${k.kind==="api"?"api":"sub"}">${money(k.usd, k.kind==="subscription")}</div>
+    </div>
+  </div>
+  <div class="section">7-day trend</div>
+  <div style="display:flex;align-items:flex-end;gap:4px;height:60px;padding:0 4px 8px">${trend}</div>
+  <div class="ledger" style="padding:10px 12px">
+    <div class="kv">
+      <div class="k">Provider</div><div class="v">${k.provider}</div>
+      <div class="k">Fingerprint</div><div class="v">${k.id}</div>
+      <div class="k">Requests</div><div class="v">${k.req.toLocaleString()}</div>
+      <div class="k">Tokens</div><div class="v">${k.tok.toLocaleString()}</div>
+      <div class="k">Email</div><div class="v">${sub ? subEmail(sub) : "—"}</div>
+      <div class="k">Plan</div><div class="v">${sub ? (sub.plan || "—") : "—"}</div>
+      <div class="k">Tracked</div><div class="v">${k.tracked ? "yes" : "no"}</div>
+    </div>
+  </div>
+  <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+    <button class="btn" data-act="set-kind" data-id="${k.id}" data-kind="api">Mark API</button>
+    <button class="btn" data-act="set-kind" data-id="${k.id}" data-kind="subscription">Mark SUB</button>
+    <button class="btn" data-act="track" data-id="${k.id}">${k.tracked?"Stop tracking":"Track"}</button>
+    <button class="btn" data-act="rename" data-id="${k.id}">Rename</button>
+  </div>`;
+}
+function historyView(mid, st) {
+  const max = Math.max(...DB.history.map(h => h.usd));
+  const day = st.historyDay ? DB.history.find(h => h.date === st.historyDay) : null;
+  return `
+  <div class="hdr">
+    <button class="back" data-act="go" data-view="overview">← Overview</button>
+    <h3>90-day history</h3>
+  </div>
+  <div class="cap">Click a cell · vendor-truth daily totals</div>
+  <div class="heatmap">
+    ${DB.history.map(h => {
+      const r = h.usd / max;
+      const lvl = r > 0.75 ? "l4" : r > 0.5 ? "l3" : r > 0.25 ? "l2" : r > 0.05 ? "l1" : "";
+      return `<div class="cell ${lvl} ${st.historyDay===h.date?"on":""}" data-act="hist-day" data-d="${h.date}" title="${h.date}: ${money(h.usd)}"></div>`;
+    }).join("")}
+  </div>
+  <div style="display:flex;gap:8px;margin-top:8px;font-size:10px;color:var(--muted)">
+    <span>Less</span>
+    <span class="cell" style="width:12px;height:12px"></span>
+    <span class="cell l1" style="width:12px;height:12px"></span>
+    <span class="cell l2" style="width:12px;height:12px"></span>
+    <span class="cell l3" style="width:12px;height:12px"></span>
+    <span class="cell l4" style="width:12px;height:12px"></span>
+    <span>More</span>
+  </div>
+  ${day ? `
+  <div class="ledger" style="margin-top:12px;padding:10px 12px">
+    <div class="title">${day.date}</div>
+    <div class="amount" style="margin:6px 0">${money(day.usd)}</div>
+    <div class="cap">Breakdown would list accounts / providers for this day</div>
+  </div>` : `<div class="empty">Select a day</div>`}`;
+}
+function healthView(mid) {
+  return `
+  <div class="hdr">
+    <button class="back" data-act="go" data-view="overview">← Overview</button>
+    <h3>Health</h3>
+  </div>
+  <div class="statgrid">
+    <div class="stat"><div class="l">PROXY</div><div class="v" style="color:var(--ok)">LIVE</div><div class="cap">:${DB.proxy.port}</div></div>
+    <div class="stat"><div class="l">BURN</div><div class="v">${DB.proxy.burnCpm.toFixed(1)} ¢/min</div></div>
+    <div class="stat"><div class="l">RECONCILE</div><div class="v" style="font-size:11px">${DB.reconcileAge}</div></div>
+  </div>
+  ${DB.drift ? `<div class="alert"><div class="t">DRIFT</div>Proxy yesterday ≠ vendor cost_report</div>` :
+    `<div class="ledger" style="padding:10px 12px"><div class="title">No drift</div><div class="cap">Yesterday proxy matches vendor truth</div></div>`}
+  ${DB.authError ? `<div class="alert"><div class="t">AUTH</div>${DB.authError}</div>` :
+    `<div class="ledger" style="padding:10px 12px;margin-top:8px"><div class="title">Admin keys OK</div><div class="cap">Anthropic + OpenAI admin endpoints responding</div></div>`}
+  <div class="section">Subscriptions · by email</div>
+  <div class="ledger">
+    ${DB.subscriptions.map(s => `
+      <div class="rowline">
+        <div style="flex:1;min-width:0">
+          <div class="title mono" style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${subEmail(s)}</div>
+          <div class="cap">${s.plan || "SUB"} · ${s.keys.length} keys</div>
+        </div>
+        <span class="mono" style="color:var(--sub)">${money(s.usd, true)}</span>
+      </div>`).join("")}
+  </div>`;
+}
+function foot(mid) {
+  return `
+  <div class="pop-foot">
+    <button class="btn" data-act="reset" style="display:inline-flex;align-items:center;justify-content:center;gap:6px">${ICO.reset} Reset</button>
+    <button class="btn" data-act="health" style="display:inline-flex;align-items:center;justify-content:center;gap:6px">${ICO.health} Health</button>
+    <button class="btn danger" data-act="quit" style="display:inline-flex;align-items:center;justify-content:center;gap:6px">${ICO.power} Quit</button>
+  </div>`;
+}
+function toastEl(st) {
+  return `<div class="toast ${st.toast?"show":""}">${st.toast||""}</div>`;
+}
+
+/* ========== Five mock shells ========== */
+function shell(mid, st, inner) {
+  if (!st.open) {
+    return `
+    <div class="menubar"><span class="badge" data-act="toggle-pop">${money(DB.apiUSD)}</span></div>
+    <div class="empty" style="text-align:right;padding-right:8px">Click menubar $ to open popover</div>
+    ${toastEl(st)}`;
+  }
+  return `
+  <div class="menubar"><span class="badge" data-act="toggle-pop">${money(DB.apiUSD)}</span></div>
+  <div class="popover">
+    <div class="pop-body">${inner}</div>
+    ${foot(mid)}
+  </div>
+  ${toastEl(st)}`;
+}
+
+function renderM1(mid, st) {
+  let body;
+  if (st.view === "account") body = accountView(mid, st);
+  else if (st.view === "key") body = keyView(mid, st);
+  else if (st.view === "history") body = historyView(mid, st);
+  else if (st.view === "health") body = healthView(mid);
+  else {
+    body = `
+    <div class="hdr"><h3>SpendTracker</h3>${statusPill()}</div>
+    ${splitStrip()}
+    <div class="section"><span>By subscription</span><span class="count">session-manager</span>
+      <div class="filters">
+        ${["all","api","sub"].map(f => `<button class="chip ${st.filter===f?"on":""}" data-act="filter" data-f="${f}">${f.toUpperCase()}</button>`).join("")}
+      </div>
+    </div>
+    ${subGroups(mid, st)}
+    ${accountsList(mid)}`;
+  }
+  return shell(mid, st, body);
+}
+
+function renderM2(mid, st) {
+  let body;
+  if (st.view === "account") body = accountView(mid, st);
+  else if (st.view === "key") body = keyView(mid, st);
+  else if (st.view === "history") body = historyView(mid, st);
+  else if (st.view === "health") body = healthView(mid);
+  else if (st.view === "sub") {
+    const sub = DB.subscriptions.find(s => s.id === st.selectedSub);
+    const keys = DB.keys.filter(k => k.subId === st.selectedSub);
+    const em = subEmail(sub);
+    const g = (sub?.color != null ? sub.color : 0) % 4;
+    const share = DB.subUSD > 0 ? Math.round((sub.usd / DB.subUSD) * 100) : 0;
+    body = `
+    <div class="hub-hdr">
+      <button class="back" data-act="go" data-view="overview">←</button>
+      <div class="mark">${ICO.mail}</div>
+      <h3 style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${em}">${em}</h3>
+      <span class="hub-live"><span class="pulse"></span>Live</span>
+    </div>
+    <div class="subcard" style="cursor:default;margin-bottom:12px" onclick="event.stopPropagation()">
+      <div class="row1">
+        ${avatarHTML(sub, g)}
+        <div style="min-width:0">
+          <div class="email">${em}</div>
+          <div class="meta-row">
+            <span class="meta-chip plan">${ICO.spark} ${sub?.plan || "SUB"}</span>
+            <span class="meta-chip">${ICO.key} ${keys.length} keys</span>
+            <span class="meta-chip">${ICO.tok} ${tok(sub?.tokens||0)}</span>
+          </div>
+        </div>
+        <div class="amt-col">
+          <span class="amt">${money(sub?.usd||0, true)}</span>
+          <div class="hint">${ICO.shadow} not a bill</div>
+        </div>
+      </div>
+      <div class="share">
+        <div class="share-track"><i style="width:${share}%"></i></div>
+        <div class="share-pct">${share}%</div>
+      </div>
+    </div>
+    <div class="hub-section-title">
+      <div class="sec-ico">${ICO.key}</div>
+      Keys on this email
+      <span class="count">${keys.length}</span>
+    </div>
+    ${keysTable(mid, st, keys)}`;
+  } else {
+    const ordered = [...DB.subscriptions].sort((a, b) => b.usd - a.usd);
+    body = `
+    <div class="hub-hdr">
+      <div class="mark">${ICO.hub}</div>
+      <h3>Subscription Hub</h3>
+      <span class="hub-live"><span class="pulse"></span>Live</span>
+    </div>
+    ${hubMetricsHTML()}
+    <div class="hub-section-title">
+      <div class="sec-ico">${ICO.mail}</div>
+      Accounts by email
+      <span class="count">${ordered.length}</span>
+    </div>
+    ${ordered.map((s, i) => subCardHTML(s, i)).join("")}
+    <div class="hub-section-title" style="margin-top:14px">
+      <div class="sec-ico">${ICO.building}</div>
+      Vendor cost accounts
+      <span class="count">${DB.accounts.length}</span>
+    </div>
+    ${DB.accounts.map(a => `
+      <div class="vendor-row" data-act="open-account" data-id="${a.id}">
+        <div class="v-ico ${a.provider === "anthropic" ? "ant" : "oai"}">${a.provider === "anthropic" ? "A" : "O"}</div>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:12px;font-weight:650">${a.label}</div>
+          <div class="cap">today ${money(a.today)} · mtd ${money(a.mtd)} · budget ${money(a.budgets.daily)}/d</div>
+        </div>
+        <div class="mono" style="font-size:12px;color:var(--soft)">${money(a.yest)}</div>
+        <span style="color:var(--muted)">${ICO.chev}</span>
+      </div>`).join("")}
+    <button class="linkish" style="margin-top:10px;display:inline-flex;align-items:center;gap:5px" data-act="open-history">${ICO.health} 90-day history</button>
+    <button class="linkish" style="margin-left:12px;display:inline-flex;align-items:center;gap:5px" data-act="health">${ICO.live} Health</button>`;
+  }
+  return shell(mid, st, body);
+}
+
+function renderM3(mid, st) {
+  const tabs = [
+    ["overview","Overview"],["keys","Keys"],["accounts","Accounts"],["history","History"],["health","Health"]
+  ];
+  // map views
+  let panel = "";
+  if (st.view === "key") panel = keyView(mid, st);
+  else if (st.view === "account") panel = accountView(mid, st);
+  else if (st.rail === "keys" || st.view === "keys") {
+    panel = `
+    <div class="hdr"><h3>Keys</h3>${statusPill()}</div>
+    ${filters(mid, st)}
+    ${keysTable(mid, st, filteredKeys(st))}`;
+  } else if (st.rail === "accounts") {
+    panel = `
+    <div class="hdr"><h3>Accounts</h3></div>
+    ${accountsList(mid)}`;
+  } else if (st.rail === "history" || st.view === "history") panel = historyView(mid, st);
+  else if (st.rail === "health" || st.view === "health") panel = healthView(mid);
+  else {
+    panel = `
+    <div class="hdr"><h3>Overview</h3>${statusPill()}</div>
+    ${splitStrip()}
+    <div class="section">Top burners</div>
+    ${keysTable(mid, st, filteredKeys(st).slice(0, 4))}
+    <div class="cap" style="margin-top:8px">Burn rate ${DB.proxy.burnCpm} ¢/min</div>`;
+  }
+  const body = `
+  <div class="seg" style="margin-bottom:10px">
+    ${tabs.map(([id,lab]) => `<button class="${st.rail===id||(id==="overview"&&st.view==="overview"&&!["key","account"].includes(st.view)&&st.rail==="overview")||(st.view===id)?"on":""}" data-act="rail" data-r="${id}">${lab}</button>`).join("")}
+  </div>
+  ${panel}`;
+  return shell(mid, st, body);
+}
+
+function renderM4(mid, st) {
+  // master-detail inside popover
+  const keys = filteredKeys(st);
+  const master = `
+  <div style="width:46%;border-right:1px solid var(--stroke);padding-right:8px;overflow:auto;max-height:480px">
+    <div class="cap" style="margin-bottom:6px">Keys</div>
+    ${keys.map(k => `
+      <div class="rowline ${st.selectedKey===k.id?"sel":""}" style="${st.selectedKey===k.id?"background:rgba(110,168,255,0.1)":""}" data-act="select-key" data-id="${k.id}" data-ctx="${k.id}">
+        <span class="kind ${k.kind==="api"?"api":"sub"}">${k.kind==="api"?"API":"SUB"}</span>
+        <div style="flex:1;min-width:0">
+          <div class="mono" style="font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${keyName(k)}</div>
+        </div>
+        <span class="mono" style="font-size:10px;color:${k.kind==="subscription"?"var(--sub)":"var(--soft)"}">${money(k.usd, k.kind==="subscription")}</span>
+      </div>`).join("")}
+    <div class="cap" style="margin:10px 0 6px">Accounts</div>
+    ${DB.accounts.map(a => `
+      <div class="rowline" data-act="open-account" data-id="${a.id}">
+        <div style="flex:1;font-size:11px">${a.label}</div>
+        <span class="muted">›</span>
+      </div>`).join("")}
+    <button class="linkish" data-act="open-history" style="margin-top:8px">History</button>
+    <button class="linkish" data-act="health" style="margin-left:8px">Health</button>
+  </div>`;
+  let detail;
+  if (st.view === "account") detail = accountView(mid, st);
+  else if (st.view === "history") detail = historyView(mid, st);
+  else if (st.view === "health") detail = healthView(mid);
+  else if (st.selectedKey) detail = keyView(mid, { ...st, view: "key" });
+  else detail = `<div class="empty">Select a key to inspect · reclassify · rename · track</div>`;
+  const body = `
+  <div class="hdr"><h3>SpendTracker</h3>${statusPill()}</div>
+  ${splitStrip()}
+  <div style="display:flex;gap:8px;margin-top:8px">${master}<div style="flex:1;overflow:auto;max-height:480px;padding-left:4px">${detail}</div></div>`;
+  return shell(mid, st, body);
+}
+
+function renderM5(mid, st) {
+  const rails = [
+    ["overview","Overview"],["subs","Subs"],["keys","Keys"],["accounts","Accts"],["history","History"],["health","Health"]
+  ];
+  let panel = "";
+  if (st.view === "key") panel = keyView(mid, st);
+  else if (st.view === "account") panel = accountView(mid, st);
+  else if (st.rail === "subs") {
+    panel = `
+    <div class="hub-section-title">By email <span>Session Manager</span></div>
+    ${[...DB.subscriptions].sort((a,b)=>b.usd-a.usd).map((s,i)=>subCardHTML(s,i)).join("")}`;
+  } else if (st.rail === "keys") {
+    panel = filters(mid, st) + keysTable(mid, st, filteredKeys(st));
+  } else if (st.rail === "accounts") panel = accountsList(mid);
+  else if (st.rail === "history" || st.view === "history") panel = historyView(mid, st);
+  else if (st.rail === "health" || st.view === "health") panel = healthView(mid);
+  else if (st.view === "sub") {
+    const sub = DB.subscriptions.find(s => s.id === st.selectedSub);
+    panel = `
+    <div class="hdr"><button class="back" data-act="rail" data-r="subs">← Subs</button>
+      <h3 style="font-size:11px;font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px" title="${subEmail(sub)}">${subEmail(sub)}</h3>
+    </div>
+    ${keysTable(mid, st, DB.keys.filter(k => k.subId === st.selectedSub))}`;
+  } else {
+    panel = `
+    ${splitStrip()}
+    <div class="statgrid">
+      <div class="stat"><div class="l">PROXY</div><div class="v" style="color:var(--ok);font-size:12px">LIVE</div></div>
+      <div class="stat"><div class="l">BURN</div><div class="v">${DB.proxy.burnCpm}¢</div></div>
+      <div class="stat"><div class="l">SUBS</div><div class="v">${DB.subscriptions.length}</div></div>
+    </div>
+    <div class="section">Hot keys</div>
+    ${keysTable(mid, st, filteredKeys(st).slice(0,3))}`;
+  }
+  const body = `
+  <div class="hdr"><h3>SpendTracker</h3>${statusPill()}</div>
+  <div class="split">
+    <div class="rail">
+      ${rails.map(([id,lab]) => `<button class="${st.rail===id?"on":""}" data-act="rail" data-r="${id}">${lab}</button>`).join("")}
+    </div>
+    <div style="flex:1;min-width:0;overflow:auto">${panel}</div>
+  </div>`;
+  return shell(mid, st, body);
+}
+
+const RENDERERS = { M1: renderM1, M2: renderM2, M3: renderM3, M4: renderM4, M5: renderM5 };
+
+/* ========== Boot UI ========== */
+function buildChrome() {
+  // matrix
+  const mx = document.getElementById("matrix");
+  let html = `<div class="h">Backend feature</div>` + MOCKS.map(m => `<div class="h">${m.id}</div>`).join("");
+  FEATURES.forEach(row => {
+    html += `<div>${row[0]}</div>`;
+    for (let i = 1; i <= 5; i++) html += `<div class="ok">●</div>`;
+  });
+  mx.innerHTML = html;
+
+  const tabs = document.getElementById("tabs");
+  const defaultMock = "M2"; // Subscription Hub is the specialized focus
+  tabs.innerHTML = MOCKS.map((m) =>
+    `<button class="tab ${m.id===defaultMock?"active":""}" data-mock="${m.id}">${m.name}</button>`).join("");
+
+  const stages = document.getElementById("stages");
+  stages.innerHTML = MOCKS.map((m) => `
+    <div class="stage ${m.id===defaultMock?"active":""}" id="stage-${m.id}">
+      <div class="desk" data-label="${m.id}" data-mid="${m.id}" id="desk-${m.id}"></div>
+      <div class="spec">
+        <h4>${m.name}</h4>
+        <p>${m.blurb}</p>
+        <ul>
+          <li>Click menubar <code>$</code> to open/close</li>
+          <li>Click keys / accounts / history / health</li>
+          <li>Right‑click key → reclassify API/SUB, track, rename</li>
+          <li>Filters All · API · SUB; untracked toggle</li>
+          <li>Subscriptions labeled via <code>session-manager</code> accountId</li>
+        </ul>
+      </div>
+    </div>`).join("");
+
+  tabs.addEventListener("click", e => {
+    const b = e.target.closest("[data-mock]");
+    if (!b) return;
+    document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t === b));
+    document.querySelectorAll(".stage").forEach(s => s.classList.toggle("active", s.id === "stage-" + b.dataset.mock));
+  });
+}
+
+function bindDesk(mid) {
+  const desk = document.getElementById("desk-" + mid);
+  desk.onclick = (e) => {
+    const t = e.target.closest("[data-act]");
+    if (!t || !desk.contains(t)) return;
+    const st = S[mid];
+    const act = t.dataset.act;
+    if (act === "toggle-pop") st.open = !st.open;
+    else if (act === "filter") st.filter = t.dataset.f;
+    else if (act === "toggle-untracked") st.showUntracked = !st.showUntracked;
+    else if (act === "expand-keys") st.keysExpanded = true;
+    else if (act === "collapse-keys") st.keysExpanded = false;
+    else if (act === "open-key") { st.selectedKey = t.dataset.id; st.view = "key"; }
+    else if (act === "select-key") { st.selectedKey = t.dataset.id; st.view = "overview"; }
+    else if (act === "open-account") { st.selectedAccount = t.dataset.id; st.view = "account"; }
+    else if (act === "open-history") { st.view = "history"; st.rail = "history"; }
+    else if (act === "health") { st.view = "health"; st.rail = "health"; }
+    else if (act === "go") { st.view = t.dataset.view; if (t.dataset.view==="overview") st.rail = "overview"; }
+    else if (act === "rail") {
+      st.rail = t.dataset.r;
+      st.view = ["history","health"].includes(t.dataset.r) ? t.dataset.r : "overview";
+      if (t.dataset.r === "accounts") st.view = "overview";
+    }
+    else if (act === "toggle-sub") st.selectedSub = st.selectedSub === t.dataset.id ? null : t.dataset.id;
+    else if (act === "open-sub") { st.selectedSub = t.dataset.id; st.view = "sub"; st.rail = "subs"; }
+    else if (act === "track") toggleTrack(mid, t.dataset.id);
+    else if (act === "set-kind") setKind(mid, t.dataset.id, t.dataset.kind);
+    else if (act === "rename") { renameKey(mid, t.dataset.id); return; }
+    else if (act === "hist-day") st.historyDay = t.dataset.d;
+    else if (act === "reset") toast(mid, "Proxy day counters reset (vendor data kept)");
+    else if (act === "quit") toast(mid, "Quit requested");
+    else if (act === "mute-key") {
+      const a = DB.accounts.find(x => x.id === t.dataset.aid);
+      const k = a?.keys.find(x => x.id === t.dataset.kid);
+      if (k) { k.muted = !k.muted; toast(mid, k.muted ? "Key muted" : "Key restored"); }
+    }
+    else if (act === "discard-account") toast(mid, "Account discarded from tracking (admin key kept)");
+    hideCtx();
+    render();
+  };
+  desk.oncontextmenu = (e) => {
+    const row = e.target.closest("[data-ctx]");
+    if (!row || !desk.contains(row)) return;
+    e.preventDefault();
+    showCtx(e.clientX, e.clientY, mid, row.dataset.ctx);
+  };
+}
+
+function showCtx(x, y, mid, keyId) {
+  const el = document.getElementById("ctx");
+  const k = DB.keys.find(x => x.id === keyId);
+  el.style.display = "block";
+  el.style.left = x + "px";
+  el.style.top = y + "px";
+  el.innerHTML = `
+    <button data-c="api">Mark as API (real bill)</button>
+    <button data-c="sub">Mark as SUBSCRIPTION (shadow)</button>
+    <button data-c="track">${k?.tracked ? "Stop tracking" : "Track key"}</button>
+    <button data-c="rename">Rename / label…</button>
+    <button data-c="open">Open detail</button>`;
+  el.onclick = (ev) => {
+    const b = ev.target.closest("[data-c]");
+    if (!b) return;
+    if (b.dataset.c === "api") setKind(mid, keyId, "api");
+    if (b.dataset.c === "sub") setKind(mid, keyId, "subscription");
+    if (b.dataset.c === "track") toggleTrack(mid, keyId);
+    if (b.dataset.c === "rename") renameKey(mid, keyId);
+    if (b.dataset.c === "open") { S[mid].selectedKey = keyId; S[mid].view = "key"; render(); }
+    hideCtx();
+  };
+}
+function hideCtx() {
+  const el = document.getElementById("ctx");
+  el.style.display = "none";
+}
+document.addEventListener("click", e => {
+  if (!e.target.closest("#ctx")) hideCtx();
+});
+
+function render() {
+  MOCKS.forEach(m => {
+    const desk = document.getElementById("desk-" + m.id);
+    if (!desk) return;
+    desk.innerHTML = RENDERERS[m.id](m.id, S[m.id]);
+  });
+}
+
+buildChrome();
+MOCKS.forEach(m => bindDesk(m.id));
+render();
+</script>
+</body>
+</html>

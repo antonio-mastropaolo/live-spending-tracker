@@ -26,17 +26,22 @@ private struct PulsingHalo: ViewModifier {
     }
 }
 
-// MARK: - Color palette
+// MARK: - Color palette (finance ledger — restrained, data-first)
 
-private enum Palette {
-    static let neon       = Color(red: 0.22, green: 1.0, blue: 0.08)
-    static let amber      = Color(red: 1.0,  green: 0.62, blue: 0.0)
-    static let danger     = Color(red: 1.0,  green: 0.27, blue: 0.23)
-    static let cyan       = Color(red: 0.0,  green: 0.87, blue: 1.0)
-    static let cardFill   = Color(white: 0.12)
-    static let rowFill    = Color(white: 0.10)
-    static let stroke     = Color.white.opacity(0.07)
-    static let panelBG    = Color(white: 0.06)
+enum Palette {
+    /// Soft positive / “live” (no neon gamer green).
+    static let neon       = Color(red: 0.35, green: 0.78, blue: 0.48)
+    static let amber      = Color(red: 0.92, green: 0.68, blue: 0.28)
+    static let danger     = Color(red: 0.92, green: 0.38, blue: 0.35)
+    /// Real API spend accent.
+    static let cyan       = Color(red: 0.45, green: 0.68, blue: 0.95)
+    static let cardFill   = Color(white: 0.11)
+    static let rowFill    = Color(white: 0.09)
+    static let stroke     = Color.white.opacity(0.08)
+    static let panelBG    = Color(white: 0.07)
+    static let labelMuted = Color.white.opacity(0.42)
+    static let labelSoft  = Color.white.opacity(0.62)
+    static let textPrimary = Color.white.opacity(0.92)
 }
 
 // MARK: - Provider colors
@@ -45,12 +50,14 @@ private enum Palette {
 // monogram chip the popover rows render.
 func providerColor(_ name: String) -> Color {
     switch name.lowercased() {
-    case "anthropic": return Color(red: 1.0,  green: 0.45, blue: 0.2)
-    case "openai":    return Color(red: 0.45, green: 0.85, blue: 0.75)
-    case "gemini":    return Color(red: 0.35, green: 0.55, blue: 1.0)
-    case "mistral":   return Color(red: 1.0,  green: 0.62, blue: 0.0)
-    case "cohere":    return Color(red: 0.6,  green: 0.35, blue: 1.0)
-    default:          return Color(white: 0.55)
+    case "anthropic":  return Color(red: 1.0,  green: 0.45, blue: 0.2)
+    case "openai":     return Color(red: 0.45, green: 0.85, blue: 0.75)
+    case "gemini":     return Color(red: 0.35, green: 0.55, blue: 1.0)
+    case "mistral":    return Color(red: 1.0,  green: 0.62, blue: 0.0)
+    case "cohere":     return Color(red: 0.6,  green: 0.35, blue: 1.0)
+    case "openrouter": return Color(red: 0.55, green: 0.75, blue: 1.0)
+    case "huggingface": return Color(red: 0.95, green: 0.75, blue: 0.2)
+    default:           return Color(white: 0.55)
     }
 }
 
@@ -65,6 +72,7 @@ private func providerMonogram(_ name: String) -> String {
     case "mistral":     return "M"
     case "cohere":      return "C"
     case "huggingface": return "H"
+    case "openrouter":  return "R"
     default:            return name.first.map { String($0).uppercased() } ?? "?"
     }
 }
@@ -108,31 +116,25 @@ private struct ResetButton: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Image(systemName: "arrow.counterclockwise")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Palette.amber)
-                Text("RESET")
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .tracking(0.8)
-                    .foregroundStyle(.primary)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Palette.labelSoft)
+                Text("Reset day")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Palette.textPrimary)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 36)
+            .frame(height: 32)
             .background(
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(hovered ? Color(white: 0.20) : Color(white: 0.15))
-                    .animation(.easeInOut(duration: 0.15), value: hovered)
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(hovered ? Color(white: 0.16) : Color(white: 0.12))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .strokeBorder(
-                        hovered ? Palette.amber.opacity(0.35) : Palette.stroke,
-                        lineWidth: 0.5
-                    )
-                    .animation(.easeInOut(duration: 0.15), value: hovered)
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .strokeBorder(Palette.stroke, lineWidth: 0.5)
             )
         }
         .buttonStyle(.plain)
-        .help("Zero out the proxy's today counters. v2 vendor data is preserved.")
+        .help("Zero out the proxy's today counters. Vendor data is preserved.")
         .onHover { hovered = $0 }
     }
 }
@@ -143,31 +145,23 @@ private struct QuitButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 6) {
-                Image(systemName: "power")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Palette.danger)
-                Text("QUIT")
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .tracking(0.8)
-                    .foregroundStyle(.primary)
-            }
-            .frame(minWidth: 80)
-            .frame(height: 36)
-            .padding(.horizontal, 14)
-            .background(
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(hovered ? Color(white: 0.20) : Color(white: 0.15))
-                    .animation(.easeInOut(duration: 0.15), value: hovered)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .strokeBorder(
-                        hovered ? Palette.danger.opacity(0.35) : Palette.stroke,
-                        lineWidth: 0.5
-                    )
-                    .animation(.easeInOut(duration: 0.15), value: hovered)
-            )
+            Text("Quit")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(hovered ? Palette.danger : Palette.labelSoft)
+                .frame(minWidth: 64)
+                .frame(height: 32)
+                .padding(.horizontal, 12)
+                .background(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(hovered ? Palette.danger.opacity(0.12) : Color(white: 0.12))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .strokeBorder(
+                            hovered ? Palette.danger.opacity(0.35) : Palette.stroke,
+                            lineWidth: 0.5
+                        )
+                )
         }
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
@@ -180,35 +174,51 @@ struct MenuBarView: View {
     @EnvironmentObject private var store: SpendingStore
 
     var body: some View {
-        ZStack {
-            switch store.nav {
-            case .overview:
-                OverviewView()
-                    .transition(.asymmetric(
-                        insertion: .move(edge: .leading).combined(with: .opacity),
-                        removal: .move(edge: .leading).combined(with: .opacity)))
-            case .account(let id):
-                AccountDetailView(accountID: id)
-                    .transition(.asymmetric(
-                        insertion: .move(edge: .trailing).combined(with: .opacity),
-                        removal: .move(edge: .trailing).combined(with: .opacity)))
-            case .key(let aid, let kid):
-                KeyDetailView(accountID: aid, keyID: kid)
-                    .transition(.asymmetric(
-                        insertion: .move(edge: .trailing).combined(with: .opacity),
-                        removal: .move(edge: .trailing).combined(with: .opacity)))
-            case .history:
-                HistoryView()
-                    .transition(.asymmetric(
-                        insertion: .move(edge: .trailing).combined(with: .opacity),
-                        removal: .move(edge: .trailing).combined(with: .opacity)))
+        ScrollView(.vertical, showsIndicators: true) {
+            ZStack {
+                switch store.nav {
+                case .overview:
+                    OverviewView()
+                        .transition(.asymmetric(
+                            insertion: .move(edge: .leading).combined(with: .opacity),
+                            removal: .move(edge: .leading).combined(with: .opacity)))
+                case .account(let id):
+                    AccountDetailView(accountID: id)
+                        .transition(.asymmetric(
+                            insertion: .move(edge: .trailing).combined(with: .opacity),
+                            removal: .move(edge: .trailing).combined(with: .opacity)))
+                case .key(let aid, let kid):
+                    KeyDetailView(accountID: aid, keyID: kid)
+                        .transition(.asymmetric(
+                            insertion: .move(edge: .trailing).combined(with: .opacity),
+                            removal: .move(edge: .trailing).combined(with: .opacity)))
+                case .history:
+                    HistoryView()
+                        .transition(.asymmetric(
+                            insertion: .move(edge: .trailing).combined(with: .opacity),
+                            removal: .move(edge: .trailing).combined(with: .opacity)))
+                case .subscription(let id):
+                    SubscriptionDetailView(subscriptionID: id)
+                        .transition(.asymmetric(
+                            insertion: .move(edge: .trailing).combined(with: .opacity),
+                            removal: .move(edge: .trailing).combined(with: .opacity)))
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .topLeading)
         }
-        .frame(width: 380)
+        .frame(minWidth: 360, idealWidth: 400, maxWidth: .infinity,
+               minHeight: 320, maxHeight: .infinity)
         .background(Palette.panelBG)
         .preferredColorScheme(.dark)
         .animation(.easeInOut(duration: 0.22), value: store.nav)
     }
+}
+
+/// Currency that doesn't lie for micro-spend (OpenRouter flash is often < $0.01).
+func formatSpendUSD(_ usd: Double) -> String {
+    if usd >= 0.01 { return String(format: "$%.2f", usd) }
+    if usd > 0 { return String(format: "$%.6f", usd) }
+    return "$0"
 }
 
 // MARK: - Header (shared across tiers)
@@ -231,14 +241,9 @@ private struct HeaderView: View {
                     .frame(width: 44, height: 44)
                     .shadow(color: Palette.neon.opacity(0.35), radius: 6)
 
-                HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    Text("Spend")
-                        .font(.system(size: 16, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white)
-                    Text("Tracker")
-                        .font(.system(size: 16, weight: .light, design: .rounded))
-                        .foregroundStyle(Palette.neon)
-                }
+                Text("SpendTracker")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Palette.textPrimary)
 
                 Spacer()
                 trailing
@@ -259,125 +264,87 @@ private struct HeaderView: View {
 
 // MARK: - OverviewView
 
+private enum KeyFilter: String, CaseIterable, Identifiable {
+    case all = "All"
+    case api = "API"
+    case sub = "SUB"
+    var id: String { rawValue }
+}
+
 private struct OverviewView: View {
     @EnvironmentObject private var store: SpendingStore
-    @State private var heroExpanded: Bool = false
+    @State private var keysExpanded: Bool = false
+    @State private var keyFilter: KeyFilter = .all
+    @State private var showAccounts: Bool = false
 
-    /// v2 layout is the default whenever a registry is installed — even
-    /// before the first successful poll. The user explicitly wants the
-    /// "overall across all accounts" to be the landing view, with
-    /// per-account drill-down on demand.
     private var inV2Mode: Bool {
         store.state.hasV2Accounts || store.registryInstalled
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HeaderView(
-                trailing: AnyView(ReconcileFreshness(date: store.state.lastReconciled))
-            )
-
-            if inV2Mode {
-                v2Body
-            } else {
-                v1Body
-            }
-
-            statusFooter
+            // Subscription Hub is the primary overview (email cards + API/SUB)
+            SubscriptionHubOverview()
             footerButtons
         }
-        .padding(16)
-        .animation(.spring(response: 0.35, dampingFraction: 0.85), value: heroExpanded)
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .onAppear {
+            store.refreshSubscriptionHub(forceSM: true)
+        }
     }
 
-    private func toggleHero() { heroExpanded.toggle() }
+    private var rankedKeys: [KeyEntry] {
+        store.state.byKey
+            .filter { $0.requests > 0 || $0.usd > 0 }
+            .filter { store.keyPrefs.showUntracked || $0.tracked }
+            .filter {
+                switch keyFilter {
+                case .all: return true
+                case .api: return $0.kind == .api
+                case .sub: return $0.kind == .subscription
+                }
+            }
+            .sorted {
+                if $0.tracked != $1.tracked { return $0.tracked && !$1.tracked }
+                if abs($0.usd - $1.usd) > 1e-12 { return $0.usd > $1.usd }
+                return $0.requests > $1.requests
+            }
+    }
 
-    // ---- v2 (multi-account) ----
+    private var visibleKeys: [KeyEntry] {
+        let all = rankedKeys
+        if keysExpanded { return all }
+        return Array(all.prefix(6))
+    }
+
+    private var hiddenKeyCount: Int { max(0, rankedKeys.count - visibleKeys.count) }
+
+    private var untrackedCount: Int {
+        store.state.byKey.filter { !$0.tracked && ($0.requests > 0 || $0.usd > 0) }.count
+    }
+
+    private var liveTodayUSD: Double {
+        if let est = store.state.todayEstimate?.usd, est > 0.0001 { return est }
+        return store.state.totalUSD
+    }
+
+    private var hasLiveToday: Bool { liveTodayUSD > 0.0001 }
 
     @ViewBuilder
     private var v2Body: some View {
-        Button(action: toggleHero) {
-            TotalCard(
-                usd: store.displayedTotalsYesterdayUSD,
-                headline: "YESTERDAY · ALL ACCOUNTS",
-                forecast: store.forecastTotalEndOfMonth,
-                expanded: heroExpanded
-            )
-        }
-        .buttonStyle(.plain)
-
-        if heroExpanded {
-            HeroDetailV2(usd: store.displayedTotalsYesterdayUSD)
-                .transition(.asymmetric(
-                    insertion: .scale(scale: 0.92, anchor: .top)
-                        .combined(with: .opacity)
-                        .combined(with: .move(edge: .top)),
-                    removal: .opacity.combined(with: .move(edge: .top))))
-        }
-
-        if let est = store.state.todayEstimate, est.burnRateCentsPerMin > 0.5 {
-            BurnRateCard(centsPerMin: est.burnRateCentsPerMin)
-        }
-
-        BreakdownHeader(text: "BY ACCOUNT")
-        if !store.state.accounts.isEmpty {
-            VStack(alignment: .leading, spacing: 1) {
-                ForEach(store.state.accounts) { acct in
-                    AccountRow(account: acct, total: store.displayedTotalsYesterdayUSD)
-                }
-            }
-        } else {
-            NoAccountsYetCard()
-        }
-
-        HistoryLinkButton()
-
-        if let est = store.state.todayEstimate {
-            TodayEstimateGhost(estimate: est)
-        }
+        // Email-first Subscription Hub (Session Manager + photos + API/SUB split)
+        SubscriptionHubOverview()
     }
 
     // ---- v1 fallback (registry not installed) ----
 
     @ViewBuilder
     private var v1Body: some View {
-        Button(action: toggleHero) {
-            TotalCard(usd: store.state.totalUSD, headline: "TODAY'S SPEND", expanded: heroExpanded)
-        }
-        .buttonStyle(.plain)
-
-        if heroExpanded {
-            HeroDetailV1()
-                .transition(.asymmetric(
-                    insertion: .scale(scale: 0.92, anchor: .top)
-                        .combined(with: .opacity)
-                        .combined(with: .move(edge: .top)),
-                    removal: .opacity.combined(with: .move(edge: .top))))
-        }
-
-        if store.state.byProvider.contains(where: { $0.usd > 0.0001 }) {
-            BreakdownHeader(text: "BY PROVIDER")
-            VStack(alignment: .leading, spacing: 1) {
-                ForEach(
-                    store.state.byProvider.filter { $0.usd > 0.0001 },
-                    id: \.provider
-                ) { row in
-                    LegacyProviderRow(name: row.provider, usd: row.usd, total: store.state.totalUSD)
-                }
-            }
-        }
-
-        if store.state.byKey.contains(where: { $0.usd > 0.0001 }) {
-            BreakdownHeader(text: "BY KEY")
-            VStack(alignment: .leading, spacing: 1) {
-                ForEach(store.state.byKey.filter { $0.usd > 0.0001 }) { entry in
-                    LegacyKeyRow(entry: entry, total: store.state.totalUSD)
-                }
-            }
-        }
+        // Same Hub for v1 — proxy keys still group by email subscriptions
+        SubscriptionHubOverview()
     }
 
-    private var statusFooter: some View { StatusBadgeRow() }
     private var footerButtons: some View { FooterButtons() }
 }
 
@@ -710,7 +677,7 @@ private struct KeyTotalCard: View {
     }
 }
 
-private struct AccountRow: View {
+struct AccountRow: View {
     let account: AccountState
     let total: Double
     @EnvironmentObject private var store: SpendingStore
@@ -964,10 +931,270 @@ private struct AccountKeyRow: View {
 
 // MARK: - Legacy v1 rows (used when no v2 registry)
 
+/// Two clear totals: real API bill vs subscription shadow (not a bill).
+private struct MetricSplitStrip: View {
+    let apiUSD: Double
+    let subShadowUSD: Double
+    let subTokens: Int
+
+    var body: some View {
+        VStack(spacing: 0) {
+            MetricLedgerRow(
+                kindLabel: "API",
+                kindColor: Palette.cyan,
+                title: "Real bill",
+                caption: "Pay-as-you-go · counts as money spent",
+                value: formatSpendUSD(apiUSD),
+                valueColor: Palette.textPrimary,
+                showApprox: false
+            )
+            Rectangle()
+                .fill(Color.white.opacity(0.06))
+                .frame(height: 0.5)
+            MetricLedgerRow(
+                kindLabel: "SUB",
+                kindColor: Palette.amber,
+                title: "Subscription shadow",
+                caption: subTokens > 0
+                    ? "\(subTokens.formatted()) tokens · not a bill (included in plan)"
+                    : "Not a bill · usage under your plan",
+                value: formatSpendUSD(subShadowUSD),
+                valueColor: Palette.amber.opacity(0.95),
+                showApprox: true
+            )
+        }
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Palette.cardFill)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(Palette.stroke, lineWidth: 0.5)
+        )
+    }
+}
+
+private struct MetricLedgerRow: View {
+    let kindLabel: String
+    let kindColor: Color
+    let title: String
+    let caption: String
+    let value: String
+    let valueColor: Color
+    let showApprox: Bool
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 10) {
+            Text(kindLabel)
+                .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                .foregroundStyle(kindColor)
+                .frame(width: 28, alignment: .leading)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Palette.textPrimary)
+                Text(caption)
+                    .font(.system(size: 10))
+                    .foregroundStyle(Palette.labelMuted)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 8)
+
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                if showApprox {
+                    Text("≈")
+                        .font(.system(size: 12, weight: .medium, design: .monospaced))
+                        .foregroundStyle(Palette.labelMuted)
+                }
+                Text(value)
+                    .font(.system(size: 18, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(valueColor)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 11)
+    }
+}
+
+private struct BillingBadge: View {
+    let kind: KeyBillingKind
+
+    var body: some View {
+        Text(kind == .subscription ? "SUB" : "API")
+            .font(.system(size: 9, weight: .semibold, design: .monospaced))
+            .foregroundStyle(kind == .subscription ? Palette.amber : Palette.cyan)
+            .frame(width: 28, alignment: .leading)
+    }
+}
+
+private struct FilterChip: View {
+    let title: String
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 10, weight: selected ? .semibold : .medium))
+                .foregroundStyle(selected ? Palette.textPrimary : Palette.labelMuted)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .fill(selected ? Color.white.opacity(0.12) : Color.clear)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .strokeBorder(selected ? Color.white.opacity(0.14) : Color.clear, lineWidth: 0.5)
+                )
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct ProxyPill: View {
+    let running: Bool
+    let stale: Bool
+
+    var body: some View {
+        let color: Color = !running ? Palette.danger : (stale ? Palette.amber : Palette.neon)
+        let label = !running ? "Offline" : (stale ? "Stale" : "Live")
+        HStack(spacing: 5) {
+            Circle().fill(color).frame(width: 6, height: 6)
+            Text(label)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(Palette.labelSoft)
+        }
+        .help(running ? "Proxy :7778" : "Proxy offline")
+    }
+}
+
+/// Column headers for the key ledger table.
+private struct KeyTableHeader: View {
+    var body: some View {
+        HStack(spacing: 0) {
+            Text("Type")
+                .frame(width: 36, alignment: .leading)
+            Text("Key")
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text("Req")
+                .frame(width: 40, alignment: .trailing)
+            Text("Tokens")
+                .frame(width: 56, alignment: .trailing)
+            Text("Amount")
+                .frame(width: 72, alignment: .trailing)
+            Color.clear.frame(width: 26)
+        }
+        .font(.system(size: 9, weight: .medium))
+        .foregroundStyle(Palette.labelMuted)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 2)
+    }
+}
+
+/// Ledger row: type · key · requests · tokens · amount · track toggle.
+struct QuickKeyRow: View {
+    @EnvironmentObject private var store: SpendingStore
+    let entry: KeyEntry
+
+    var body: some View {
+        let name = entry.displayLabel?.isEmpty == false
+            ? entry.displayLabel!
+            : (entry.tail.isEmpty ? "…\(entry.id.prefix(6))" : "…\(entry.tail)")
+        let money = formatSpendUSD(entry.usd)
+
+        HStack(spacing: 0) {
+            BillingBadge(kind: entry.kind)
+                .frame(width: 36, alignment: .leading)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text(name)
+                    .font(.system(size: 12, weight: .medium, design: .monospaced))
+                    .foregroundStyle(entry.tracked ? Palette.textPrimary : Palette.labelMuted)
+                    .lineLimit(1)
+                Text(entry.provider.capitalized)
+                    .font(.system(size: 10))
+                    .foregroundStyle(Palette.labelMuted)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Text(entry.requests.formatted())
+                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                .foregroundStyle(Palette.labelSoft)
+                .monospacedDigit()
+                .frame(width: 40, alignment: .trailing)
+
+            Text(compactTokens(entry.tokens))
+                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                .foregroundStyle(Palette.labelSoft)
+                .monospacedDigit()
+                .frame(width: 56, alignment: .trailing)
+
+            HStack(alignment: .firstTextBaseline, spacing: 1) {
+                if entry.isSubscription {
+                    Text("≈")
+                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .foregroundStyle(Palette.labelMuted)
+                }
+                Text(money)
+                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(entry.isSubscription ? Palette.amber : Palette.textPrimary)
+                    .monospacedDigit()
+            }
+            .frame(width: 72, alignment: .trailing)
+
+            Button {
+                store.setProxyKeyTracked(entry.id, !entry.tracked)
+            } label: {
+                Image(systemName: entry.tracked ? "eye" : "eye.slash")
+                    .font(.system(size: 11, weight: .regular))
+                    .foregroundStyle(entry.tracked ? Palette.labelMuted : Palette.labelMuted.opacity(0.5))
+                    .frame(width: 26, height: 22)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(entry.tracked ? "Stop tracking" : "Track this key")
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .opacity(entry.tracked ? 1 : 0.5)
+        .contextMenu {
+            Button("Mark as subscription (shadow, not a bill)") {
+                store.setProxyKeyKind(entry.id, .subscription)
+            }
+            Button("Mark as API (real bill)") {
+                store.setProxyKeyKind(entry.id, .api)
+            }
+            Divider()
+            if entry.tracked {
+                Button("Stop tracking") { store.setProxyKeyTracked(entry.id, false) }
+            } else {
+                Button("Track key") { store.setProxyKeyTracked(entry.id, true) }
+            }
+        }
+        .help(entry.isSubscription
+              ? "Subscription shadow — API-rate equivalent, not charged. Right-click to reclassify."
+              : "API pay-as-you-go spend. Right-click to reclassify.")
+    }
+
+    private func compactTokens(_ n: Int) -> String {
+        if n >= 1_000_000 { return String(format: "%.1fM", Double(n) / 1_000_000) }
+        if n >= 1_000 { return String(format: "%.1fK", Double(n) / 1_000) }
+        return "\(n)"
+    }
+}
+
 private struct LegacyProviderRow: View {
     let name: String
     let usd: Double
     let total: Double
+    var isSubscription: Bool = false
 
     var body: some View {
         let color = providerColor(name)
@@ -983,8 +1210,13 @@ private struct LegacyProviderRow: View {
                         .font(.system(size: 11, weight: .medium, design: .rounded))
                         .foregroundStyle(.white.opacity(0.82))
                         .lineLimit(1)
+                    if isSubscription {
+                        BillingBadge(kind: .subscription)
+                    } else if name.lowercased() == "openrouter" {
+                        BillingBadge(kind: .api)
+                    }
                 }
-                .frame(width: 110, alignment: .leading)
+                .frame(width: 140, alignment: .leading)
 
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
@@ -996,16 +1228,16 @@ private struct LegacyProviderRow: View {
                 }
                 .frame(height: 4)
 
-                Text(usd, format: .currency(code: "USD"))
+                Text((isSubscription ? "≈" : "") + formatSpendUSD(usd))
                     .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(.white.opacity(0.75))
+                    .foregroundStyle(isSubscription ? Palette.amber.opacity(0.9) : .white.opacity(0.75))
                     .monospacedDigit()
-                    .frame(width: 62, alignment: .trailing)
+                    .frame(width: 78, alignment: .trailing)
 
                 Text("\(pct)%")
                     .font(.system(size: 10, weight: .regular, design: .monospaced))
                     .foregroundStyle(.white.opacity(0.28))
-                    .frame(width: 26, alignment: .trailing)
+                    .frame(width: 30, alignment: .trailing)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
@@ -1016,51 +1248,112 @@ private struct LegacyProviderRow: View {
 }
 
 private struct LegacyKeyRow: View {
+    @EnvironmentObject private var store: SpendingStore
     let entry: KeyEntry
     let total: Double
 
     var body: some View {
         let color = providerColor(entry.provider)
-        let fraction: Double = total > 0 ? min(entry.usd / total, 1.0) : 0
-        let label = entry.tail.isEmpty ? "…\(entry.id.prefix(6))" : "…\(entry.tail)"
+        let fraction: Double = total > 0 ? min(max(entry.usd / total, 0), 1.0) : 0
+        let label = entry.displayLabel?.isEmpty == false
+            ? entry.displayLabel!
+            : (entry.tail.isEmpty ? "…\(entry.id.prefix(6))" : "…\(entry.tail)")
+        let money: String = {
+            let base = formatSpendUSD(entry.usd)
+            return entry.isSubscription ? "≈" + base : base
+        }()
+        let meta: String = {
+            var parts: [String] = []
+            if entry.requests > 0 { parts.append("\(entry.requests) req") }
+            let tok = entry.tokens
+            if tok > 0 { parts.append("\(tok) tok") }
+            if !entry.tracked { parts.append("hidden") }
+            return parts.joined(separator: " · ")
+        }()
 
         return HStack(alignment: .center, spacing: 0) {
-            color.frame(width: 2).clipShape(Rectangle())
+            (entry.isSubscription ? Palette.amber : color)
+                .frame(width: 2).clipShape(Rectangle())
             HStack(alignment: .center, spacing: 8) {
-                HStack(spacing: 6) {
-                    Circle().fill(color).frame(width: 5, height: 5)
-                    Text(label)
-                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(.white.opacity(0.85))
-                        .lineLimit(1)
-                    Text(entry.provider)
-                        .font(.system(size: 9, weight: .regular, design: .monospaced))
-                        .foregroundStyle(.white.opacity(0.35))
-                        .lineLimit(1)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 5) {
+                        Circle().fill(color).frame(width: 5, height: 5)
+                        Text(label)
+                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(entry.tracked ? .white.opacity(0.85) : .white.opacity(0.40))
+                            .lineLimit(1)
+                        BillingBadge(kind: entry.kind)
+                    }
+                    HStack(spacing: 4) {
+                        Text(entry.provider)
+                            .font(.system(size: 9, weight: .regular, design: .monospaced))
+                            .foregroundStyle(.white.opacity(0.35))
+                        if !meta.isEmpty {
+                            Text("· " + meta)
+                                .font(.system(size: 9, weight: .regular, design: .monospaced))
+                                .foregroundStyle(.white.opacity(0.40))
+                        }
+                    }
                 }
-                .frame(width: 130, alignment: .leading)
+                .frame(width: 168, alignment: .leading)
 
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
                         Rectangle().fill(Color.white.opacity(0.06)).frame(height: 4)
-                        Rectangle().fill(color.opacity(0.85))
-                            .frame(width: geo.size.width * fraction, height: 4)
+                        Rectangle()
+                            .fill((entry.isSubscription ? Palette.amber : color).opacity(0.85))
+                            .frame(width: max(2, geo.size.width * max(fraction, entry.requests > 0 ? 0.02 : 0)), height: 4)
                     }
                     .frame(maxHeight: .infinity, alignment: .center)
                 }
                 .frame(height: 4)
 
-                Text(entry.usd, format: .currency(code: "USD"))
+                Text(money)
                     .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(.white.opacity(0.75))
+                    .foregroundStyle(entry.isSubscription ? Palette.amber : .white.opacity(0.75))
                     .monospacedDigit()
-                    .frame(width: 62, alignment: .trailing)
+                    .frame(width: 78, alignment: .trailing)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
-            .background(Palette.rowFill)
+            .background(Palette.rowFill.opacity(entry.tracked ? 1 : 0.55))
             .overlay(Rectangle().strokeBorder(Color.white.opacity(0.06), lineWidth: 0.5))
         }
+        .contextMenu {
+            Section("Billing kind") {
+                Button {
+                    store.setProxyKeyKind(entry.id, .subscription)
+                } label: {
+                    Label("Mark as SUBSCRIPTION (shadow)", systemImage: entry.isSubscription ? "checkmark" : "rectangle.badge.person.crop")
+                }
+                Button {
+                    store.setProxyKeyKind(entry.id, .api)
+                } label: {
+                    Label("Mark as API (real $)", systemImage: entry.kind == .api ? "checkmark" : "creditcard")
+                }
+            }
+            Section("Tracking") {
+                if entry.tracked {
+                    Button {
+                        store.setProxyKeyTracked(entry.id, false)
+                    } label: {
+                        Label("Stop tracking this key", systemImage: "eye.slash")
+                    }
+                } else {
+                    Button {
+                        store.setProxyKeyTracked(entry.id, true)
+                    } label: {
+                        Label("Track this key", systemImage: "eye")
+                    }
+                }
+            }
+            if entry.isSubscription {
+                Text("SUB $ is API-rate equivalent — not a bill")
+            }
+        }
+        .help(entry.isSubscription
+              ? "Subscription shadow (API-rate equivalent). Right-click to reclassify or untrack."
+              : "Pay-as-you-go API spend. Right-click to reclassify or untrack.")
     }
 }
 
@@ -1166,7 +1459,7 @@ private struct StatusBadgeRow: View {
     }
 }
 
-private struct FooterButtons: View {
+struct FooterButtons: View {
     @EnvironmentObject private var store: SpendingStore
     var body: some View {
         HStack(spacing: 8) {
@@ -1458,6 +1751,42 @@ private struct TodayEstimateGhost: View {
                 .fill(Palette.cyan.opacity(0.06))
                 .overlay(RoundedRectangle(cornerRadius: 8)
                     .strokeBorder(Palette.cyan.opacity(0.30), lineWidth: 0.5))
+        )
+    }
+}
+
+/// Compact secondary row when live-today is the hero (yesterday is no longer
+/// the giant $0 that made the panel look empty).
+private struct YesterdaySecondaryCard: View {
+    let usd: Double
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "calendar")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Palette.neon.opacity(0.7))
+            VStack(alignment: .leading, spacing: 1) {
+                Text("YESTERDAY · ALL ACCOUNTS")
+                    .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                    .tracking(1.0)
+                    .foregroundStyle(Palette.neon.opacity(0.75))
+                Text("vendor-truth (lags ~1 day)")
+                    .font(.system(size: 9, weight: .regular, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.45))
+            }
+            Spacer()
+            Text(String(format: "$%.2f", usd))
+                .font(.system(size: 14, weight: .semibold, design: .monospaced))
+                .foregroundStyle(usd < 0.0001 ? .white.opacity(0.35) : Palette.neon)
+                .monospacedDigit()
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Palette.cardFill)
+                .overlay(RoundedRectangle(cornerRadius: 8)
+                    .strokeBorder(Palette.stroke, lineWidth: 0.5))
         )
     }
 }
@@ -1811,7 +2140,7 @@ private struct NoAccountsYetCard: View {
 
 // MARK: - History link
 
-private struct HistoryLinkButton: View {
+struct HistoryLinkButton: View {
     @EnvironmentObject private var store: SpendingStore
     @State private var hovered = false
 
@@ -1821,10 +2150,9 @@ private struct HistoryLinkButton: View {
                 Image(systemName: "calendar")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(Palette.cyan)
-                Text("OPEN 90-DAY HISTORY")
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .tracking(0.8)
-                    .foregroundStyle(.white.opacity(0.85))
+                Text("90-day history")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Palette.textPrimary)
                 Spacer()
                 Image(systemName: "chevron.right")
                     .font(.system(size: 9, weight: .semibold))

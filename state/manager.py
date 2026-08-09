@@ -46,6 +46,7 @@ def _empty_state() -> dict:
         "by_provider": {},
         "by_model": {},
         "by_key": {},
+        "mtd": {},                         # {month, since, by_provider} — month-to-date metered value (subscription break-even)
         "vendor_truth": {},                # {provider: {usd, fetched_at, source}}
         "drift": {},                       # {provider: {state, delta_pct, ...}} — see reconciler.py
         # Snapshot of the previous day's totals, kept so the reconciler can
@@ -132,21 +133,42 @@ def record_usage(
         fcntl.flock(lf, fcntl.LOCK_EX)
         try:
             state = load_state()
+            now = datetime.now(timezone.utc).isoformat()
+            month = now[:7]  # YYYY-MM
             state["total_usd"] = round(state["total_usd"] + cost, 8)
             bp = state["by_provider"]
             bp[provider] = round(bp.get(provider, 0.0) + cost, 8)
             bm = state["by_model"]
             bm[model] = round(bm.get(model, 0.0) + cost, 8)
+            # Month-to-date METERED value per provider — every call priced at API
+            # rates regardless of how it's actually billed. For a flat-fee
+            # subscription (Claude Max, ChatGPT Plus) this is the SHADOW VALUE the
+            # menu-bar break-even bar compares against the monthly fee. Resets at
+            # the month boundary; `since` records when this month's tally began so
+            # a mid-month start can be captioned honestly.
+            mtd = state.get("mtd")
+            if not isinstance(mtd, dict) or mtd.get("month") != month:
+                mtd = {"month": month, "since": now, "by_provider": {}}
+            mtd_bp = mtd.setdefault("by_provider", {})
+            mtd_bp[provider] = round(mtd_bp.get(provider, 0.0) + cost, 8)
+            state["mtd"] = mtd
             if key_fp:
                 bk = state.setdefault("by_key", {})
-                now = datetime.now(timezone.utc).isoformat()
                 entry = bk.get(key_fp) or {
                     "tail": key_tail or "",
                     "provider": provider,
                     "usd": 0.0,
+                    "requests": 0,
+                    "input_tokens": 0,
+                    "output_tokens": 0,
                     "first_seen": now,
                 }
                 entry["usd"] = round(entry.get("usd", 0.0) + cost, 8)
+                # Per-key USAGE (what the menu-bar BY KEY rows show): a real
+                # request/token tally observed on the wire, not a derived dollar.
+                entry["requests"] = entry.get("requests", 0) + 1
+                entry["input_tokens"] = entry.get("input_tokens", 0) + input_tokens
+                entry["output_tokens"] = entry.get("output_tokens", 0) + output_tokens
                 entry["last_seen"] = now
                 # tail/provider may have been missing on an older record
                 if key_tail and not entry.get("tail"):

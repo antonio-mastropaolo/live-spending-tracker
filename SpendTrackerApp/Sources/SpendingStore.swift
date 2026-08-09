@@ -82,6 +82,104 @@ struct TodayEstimate: Hashable {
     let burnRateCentsPerMin: Double  // 0 when idle; > 0 while proxy is hot
 }
 
+// MARK: - Key billing kind (subscription shadow vs real API $)
+
+/// How a proxy-observed key should be counted in the UI.
+/// - ``subscription``: flat-fee plan (Claude Max, ChatGPT Plus, …). The
+///   dollar figure is **metered API-rate shadow value**, NOT a bill.
+/// - ``api``: pay-as-you-go (OpenRouter, raw Anthropic/OpenAI API keys).
+enum KeyBillingKind: String, Codable, Hashable {
+    case subscription
+    case api
+}
+
+struct KeyPref: Codable, Hashable {
+    var kind: KeyBillingKind
+    /// When false, key is hidden from the compact list and excluded from
+    /// "tracked" totals. Operator can still reveal via "show untracked".
+    var tracked: Bool
+    var label: String?
+    /// Session Manager subscription account id (`claude:org:…`) for Hub grouping.
+    var subscriptionId: String?
+
+    static func defaultFor(provider: String) -> KeyPref {
+        let p = provider.lowercased()
+        // Anthropic traffic on this laptop is almost always Claude Max /
+        // subscription — never treat as real API burn by default.
+        if p == "anthropic" {
+            return KeyPref(kind: .subscription, tracked: true, label: nil, subscriptionId: nil)
+        }
+        // OpenRouter is always real pay-as-you-go.
+        if p == "openrouter" {
+            return KeyPref(kind: .api, tracked: true, label: nil, subscriptionId: nil)
+        }
+        return KeyPref(kind: .api, tracked: true, label: nil, subscriptionId: nil)
+    }
+}
+
+struct KeyPrefsStore {
+    static let fileURL = URL(fileURLWithPath: NSHomeDirectory())
+        .appendingPathComponent(".ai-spending/key_prefs.json")
+
+    var keys: [String: KeyPref] = [:]
+    var showUntracked: Bool = false
+
+    static func load() -> KeyPrefsStore {
+        var store = KeyPrefsStore()
+        guard let data = try? Data(contentsOf: fileURL),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else { return store }
+        if let show = json["show_untracked"] as? Bool {
+            store.showUntracked = show
+        }
+        if let map = json["keys"] as? [String: [String: Any]] {
+            for (fp, info) in map {
+                let kindRaw = (info["kind"] as? String) ?? "api"
+                let kind = KeyBillingKind(rawValue: kindRaw) ?? .api
+                let tracked = (info["tracked"] as? Bool) ?? true
+                let label = info["label"] as? String
+                let subId = info["subscription_id"] as? String
+                store.keys[fp] = KeyPref(kind: kind, tracked: tracked, label: label, subscriptionId: subId)
+            }
+        }
+        return store
+    }
+
+    func save() {
+        var map: [String: Any] = ["show_untracked": showUntracked, "keys": [:] as [String: Any]]
+        var keysOut: [String: Any] = [:]
+        for (fp, pref) in keys {
+            var entry: [String: Any] = [
+                "kind": pref.kind.rawValue,
+                "tracked": pref.tracked,
+            ]
+            if let label = pref.label, !label.isEmpty {
+                entry["label"] = label
+            }
+            if let sid = pref.subscriptionId, !sid.isEmpty {
+                entry["subscription_id"] = sid
+            }
+            keysOut[fp] = entry
+        }
+        map["keys"] = keysOut
+        guard let data = try? JSONSerialization.data(withJSONObject: map, options: [.prettyPrinted, .sortedKeys])
+        else { return }
+        try? data.write(to: Self.fileURL, options: .atomic)
+        // 0600
+        try? FileManager.default.setAttributes(
+            [.posixPermissions: 0o600],
+            ofItemAtPath: Self.fileURL.path
+        )
+    }
+
+    mutating func pref(for fp: String, provider: String) -> KeyPref {
+        if let existing = keys[fp] { return existing }
+        let def = KeyPref.defaultFor(provider: provider)
+        keys[fp] = def
+        return def
+    }
+}
+
 // MARK: - Legacy v1 carriers (still surfaced when accounts is empty)
 
 struct KeyEntry: Identifiable {
@@ -89,6 +187,19 @@ struct KeyEntry: Identifiable {
     let tail: String
     let provider: String
     let usd: Double
+    /// Wire-observed request count (proxy). 0 when unknown/legacy.
+    var requests: Int = 0
+    var inputTokens: Int = 0
+    var outputTokens: Int = 0
+    /// subscription = shadow metered (not a bill); api = real pay-as-you-go.
+    var kind: KeyBillingKind = .api
+    var tracked: Bool = true
+    var displayLabel: String? = nil
+    /// Bound Session Manager subscription (`claude:org:…`) for Hub grouping.
+    var subscriptionId: String? = nil
+
+    var isSubscription: Bool { kind == .subscription }
+    var tokens: Int { inputTokens + outputTokens }
 }
 
 struct DriftEntry: Identifiable {
@@ -161,6 +272,8 @@ enum NavTier: Equatable {
     case account(id: String)
     case key(accountID: String, keyID: String)
     case history
+    /// Subscription Hub detail for one email identity (Session Manager account id).
+    case subscription(id: String)
 }
 
 /// One day's rich rollup as decoded from history.json. Mirrors the Python
@@ -189,12 +302,18 @@ final class SpendingStore: ObservableObject {
     @Published var proxyRunning = false
     @Published var isStale = false
     @Published var nav: NavTier = .overview
+    /// Per-key tracking prefs (subscription vs api, track/hide).
+    @Published var keyPrefs = KeyPrefsStore.load()
     /// {account_id: {date_iso: DayHistory}}. Loaded lazily and refreshed on
     /// each reload tick. Empty when ~/.ai-spending/history.json doesn't
     /// exist (v1-fallback or first-poll-not-yet-fired). Each day carries
     /// the full workspace + key breakdown so the heatmap detail panel can
     /// inspect any past day, not just yesterday.
     @Published var history: [String: [String: DayHistory]] = [:]
+    /// Session Manager + bindings → email subscription identities for the Hub.
+    @Published var subscriptionAccounts: [SubscriptionAccount] = []
+    @Published var subscriptionRollups: [SubscriptionRollup] = []
+    @Published var subscriptionBindings = SubscriptionBindings.load()
 
     private let stateURL = URL(fileURLWithPath: NSHomeDirectory())
         .appendingPathComponent(".ai-spending/state.json")
@@ -208,6 +327,7 @@ final class SpendingStore: ObservableObject {
     /// the reconciler ramps up.
     @Published var registryInstalled: Bool = false
     private var timer: Timer?
+    private var lastSMRefresh: Date = .distantPast
 
     /// Set of alert keys we've already shown a toast for. Backed by
     /// UserDefaults so app restarts don't replay the day's alerts.
@@ -331,14 +451,51 @@ final class SpendingStore: ObservableObject {
         if let bm = json["by_model"] as? [String: Double] {
             s.byModel = bm.sorted { $0.value > $1.value }.map { (model: $0.key, usd: $0.value) }
         }
+        // Refresh prefs from disk each reload so external edits apply.
+        keyPrefs = KeyPrefsStore.load()
+
         if let bk = json["by_key"] as? [String: [String: Any]] {
+            var dirtyPrefs = false
             s.byKey = bk.compactMap { (fp, info) -> KeyEntry? in
                 guard let usd = info["usd"] as? Double else { return nil }
                 let tail = (info["tail"] as? String) ?? ""
                 let provider = (info["provider"] as? String) ?? ""
-                return KeyEntry(id: fp, tail: tail, provider: provider, usd: usd)
+                let requests = (info["requests"] as? Int)
+                    ?? (info["requests"] as? NSNumber)?.intValue
+                    ?? 0
+                let inTok = (info["input_tokens"] as? Int)
+                    ?? (info["input_tokens"] as? NSNumber)?.intValue
+                    ?? 0
+                let outTok = (info["output_tokens"] as? Int)
+                    ?? (info["output_tokens"] as? NSNumber)?.intValue
+                    ?? 0
+                // Seed default pref (anthropic → subscription) on first sight.
+                if keyPrefs.keys[fp] == nil {
+                    keyPrefs.keys[fp] = KeyPref.defaultFor(provider: provider)
+                    dirtyPrefs = true
+                }
+                let pref = keyPrefs.keys[fp] ?? KeyPref.defaultFor(provider: provider)
+                // Merge bindings file → pref.subscriptionId when missing
+                var subId = pref.subscriptionId ?? subscriptionBindings.keyBindings[fp]
+                if subId == nil, pref.kind == .subscription,
+                   let bound = subscriptionBindings.keyBindings[fp] {
+                    subId = bound
+                }
+                return KeyEntry(
+                    id: fp, tail: tail, provider: provider, usd: usd,
+                    requests: requests, inputTokens: inTok, outputTokens: outTok,
+                    kind: pref.kind, tracked: pref.tracked, displayLabel: pref.label,
+                    subscriptionId: subId
+                )
             }
-            .sorted { $0.usd > $1.usd }
+            .sorted {
+                // Tracked first, then real $ (api) by usd, then subscription shadow.
+                if $0.tracked != $1.tracked { return $0.tracked && !$1.tracked }
+                if $0.kind != $1.kind { return $0.kind == .api && $1.kind != .api }
+                if abs($0.usd - $1.usd) > 1e-12 { return $0.usd > $1.usd }
+                return $0.requests > $1.requests
+            }
+            if dirtyPrefs { keyPrefs.save() }
         }
         if let vt = json["vendor_truth"] as? [String: [String: Any]] {
             var map: [String: VendorTruth] = [:]
@@ -460,9 +617,12 @@ final class SpendingStore: ObservableObject {
             if acct == nil || !(acct?.yesterday.keys.contains(where: { $0.id == kid }) ?? false) {
                 nav = .overview
             }
+        case .subscription:
+            break
         }
 
         state = s
+        refreshSubscriptionHub(forceSM: false)
 
         // Toast surfacing: pull the alerts_fired dict and find any keys
         // that aren't in our seen-set. New = enqueue a toast. First reload
@@ -574,6 +734,13 @@ final class SpendingStore: ObservableObject {
     }
 
     func checkProxy() {
+        // Prefer a real TCP probe of :7778. The pid file goes stale when the
+        // proxy is restarted without rewriting proxy.pid — that falsely
+        // painted OFFLINE in the menu.
+        if Self.tcpProbeLocalhost(port: 7778, timeoutMs: 150) {
+            proxyRunning = true
+            return
+        }
         let pidURL = URL(fileURLWithPath: NSHomeDirectory())
             .appendingPathComponent(".ai-spending/proxy.pid")
         guard let pidStr = try? String(contentsOf: pidURL, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines),
@@ -585,13 +752,85 @@ final class SpendingStore: ObservableObject {
         proxyRunning = kill(pid, 0) == 0
     }
 
+    /// True if something accepts on 127.0.0.1:port (non-blocking connect).
+    private static func tcpProbeLocalhost(port: UInt16, timeoutMs: Int) -> Bool {
+        var hints = addrinfo(
+            ai_flags: AI_NUMERICHOST,
+            ai_family: AF_INET,
+            ai_socktype: SOCK_STREAM,
+            ai_protocol: IPPROTO_TCP,
+            ai_addrlen: 0,
+            ai_canonname: nil,
+            ai_addr: nil,
+            ai_next: nil
+        )
+        var info: UnsafeMutablePointer<addrinfo>?
+        guard getaddrinfo("127.0.0.1", String(port), &hints, &info) == 0, let ai = info else {
+            return false
+        }
+        defer { freeaddrinfo(ai) }
+        let fd = socket(ai.pointee.ai_family, ai.pointee.ai_socktype, ai.pointee.ai_protocol)
+        guard fd >= 0 else { return false }
+        defer { close(fd) }
+        let flags = fcntl(fd, F_GETFL, 0)
+        _ = fcntl(fd, F_SETFL, flags | O_NONBLOCK)
+        let rc = connect(fd, ai.pointee.ai_addr, ai.pointee.ai_addrlen)
+        if rc == 0 { return true }
+        if errno != EINPROGRESS { return false }
+        var pfd = pollfd(fd: fd, events: Int16(POLLOUT), revents: 0)
+        let pr = poll(&pfd, 1, Int32(timeoutMs))
+        guard pr > 0 else { return false }
+        var soError: Int32 = 0
+        var len = socklen_t(MemoryLayout<Int32>.size)
+        guard getsockopt(fd, SOL_SOCKET, SO_ERROR, &soError, &len) == 0 else { return false }
+        return soError == 0
+    }
+
     // MARK: - Nav helpers
     func showAccount(_ id: String) { nav = .account(id: id) }
     func showKey(_ accountID: String, _ keyID: String) { nav = .key(accountID: accountID, keyID: keyID) }
     func showHistory() { nav = .history }
+    func showSubscription(_ id: String) { nav = .subscription(id: id) }
     func popToOverview() { nav = .overview }
     func popToAccount() {
         if case .key(let aid, _) = nav { nav = .account(id: aid) } else { nav = .overview }
+    }
+
+    /// Refresh Session Manager identities + rollups. SM is polled at most every 60s.
+    func refreshSubscriptionHub(forceSM: Bool) {
+        subscriptionBindings = SubscriptionBindings.load()
+        let now = Date()
+        if forceSM || now.timeIntervalSince(lastSMRefresh) > 60 {
+            lastSMRefresh = now
+            // SM fetch is synchronous semaphore on a background-friendly path;
+            // keep it off the absolute hot path by only every 60s.
+            subscriptionAccounts = SessionManagerClient.buildAccounts(bindings: subscriptionBindings)
+            // Preload avatars
+            for a in subscriptionAccounts {
+                Task { await AvatarCache.shared.ensureLoaded(email: a.email) }
+            }
+        }
+        // Merge key_bindings into prefs for keys that still lack subscriptionId
+        var dirty = false
+        for (fp, sid) in subscriptionBindings.keyBindings {
+            if var pref = keyPrefs.keys[fp], pref.subscriptionId == nil {
+                pref.subscriptionId = sid
+                keyPrefs.keys[fp] = pref
+                dirty = true
+            }
+        }
+        if dirty {
+            keyPrefs.save()
+            applyKeyPrefsToState()
+        }
+        let built = SubscriptionRollupBuilder.build(
+            accounts: subscriptionAccounts,
+            keys: state.byKey,
+            bindings: subscriptionBindings
+        )
+        subscriptionRollups = built.rollups
+        // Re-load bindings if builder persisted auto-assigns
+        subscriptionBindings = SubscriptionBindings.load()
     }
 
     func account(id: String) -> AccountState? { state.accounts.first(where: { $0.id == id }) }
@@ -810,6 +1049,91 @@ os.replace(tmp.name, state_file)
             popToAccount()
         }
         reload()
+    }
+
+    // MARK: - Proxy key prefs (subscription vs API, track/hide)
+
+    /// Mark a proxy key as subscription (shadow) or pay-as-you-go API.
+    func setProxyKeyKind(_ fingerprint: String, _ kind: KeyBillingKind) {
+        var pref = keyPrefs.keys[fingerprint]
+            ?? KeyPref.defaultFor(provider: state.byKey.first(where: { $0.id == fingerprint })?.provider ?? "")
+        pref.kind = kind
+        keyPrefs.keys[fingerprint] = pref
+        keyPrefs.save()
+        applyKeyPrefsToState()
+    }
+
+    /// Track or hide a proxy key from the compact list + tracked totals.
+    func setProxyKeyTracked(_ fingerprint: String, _ tracked: Bool) {
+        var pref = keyPrefs.keys[fingerprint]
+            ?? KeyPref.defaultFor(provider: state.byKey.first(where: { $0.id == fingerprint })?.provider ?? "")
+        pref.tracked = tracked
+        keyPrefs.keys[fingerprint] = pref
+        keyPrefs.save()
+        applyKeyPrefsToState()
+    }
+
+    func setShowUntrackedKeys(_ show: Bool) {
+        keyPrefs.showUntracked = show
+        keyPrefs.save()
+        objectWillChange.send()
+    }
+
+    /// Optional human label for a proxy key (e.g. "Claude Max · primary").
+    func setProxyKeyLabel(_ fingerprint: String, _ label: String?) {
+        var pref = keyPrefs.keys[fingerprint]
+            ?? KeyPref.defaultFor(provider: state.byKey.first(where: { $0.id == fingerprint })?.provider ?? "")
+        pref.label = label
+        keyPrefs.keys[fingerprint] = pref
+        keyPrefs.save()
+        applyKeyPrefsToState()
+    }
+
+    private func applyKeyPrefsToState() {
+        state.byKey = state.byKey.map { entry in
+            var e = entry
+            let pref = keyPrefs.keys[entry.id] ?? KeyPref.defaultFor(provider: entry.provider)
+            e.kind = pref.kind
+            e.tracked = pref.tracked
+            e.displayLabel = pref.label
+            e.subscriptionId = pref.subscriptionId ?? subscriptionBindings.keyBindings[entry.id]
+            return e
+        }
+        // Keep Hub rollups in sync when prefs change
+        let built = SubscriptionRollupBuilder.build(
+            accounts: subscriptionAccounts,
+            keys: state.byKey,
+            bindings: subscriptionBindings
+        )
+        subscriptionRollups = built.rollups
+        objectWillChange.send()
+    }
+
+    func setKeySubscription(_ fingerprint: String, _ subscriptionId: String?) {
+        var pref = keyPrefs.keys[fingerprint]
+            ?? KeyPref.defaultFor(provider: state.byKey.first(where: { $0.id == fingerprint })?.provider ?? "")
+        pref.subscriptionId = subscriptionId
+        keyPrefs.keys[fingerprint] = pref
+        keyPrefs.save()
+        if let sid = subscriptionId {
+            subscriptionBindings.keyBindings[fingerprint] = sid
+            subscriptionBindings.save()
+        }
+        applyKeyPrefsToState()
+    }
+
+    /// Real pay-as-you-go dollars today (tracked API keys only).
+    var trackedApiUSD: Double {
+        state.byKey.filter { $0.tracked && $0.kind == .api }.reduce(0) { $0 + $1.usd }
+    }
+
+    /// Subscription shadow (API-rate equivalent) — NOT a bill.
+    var trackedSubscriptionShadowUSD: Double {
+        state.byKey.filter { $0.tracked && $0.kind == .subscription }.reduce(0) { $0 + $1.usd }
+    }
+
+    var trackedSubscriptionTokens: Int {
+        state.byKey.filter { $0.tracked && $0.kind == .subscription }.reduce(0) { $0 + $1.tokens }
     }
 
     func startProxy() {

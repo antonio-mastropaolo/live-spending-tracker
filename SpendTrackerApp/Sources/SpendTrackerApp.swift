@@ -11,93 +11,173 @@ struct SpendTrackerApp: App {
 }
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
-    private var statusItem: NSStatusItem!
-    private var popover: NSPopover!
+final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
+    private var statusItem: NSStatusItem?
+    private var popover: NSPopover?
     private let store = SpendingStore()
 
     private var flashIntensity: CGFloat = 0
     private var lastTotal: Double = -1
     private var cancellables = Set<AnyCancellable>()
+    private var eventMonitor: Any?
 
     private static let neon  = NSColor(calibratedRed: 0.18, green: 1.0,  blue: 0.34, alpha: 1.0)
-    /// Used for the menu-bar icon when state is older than 30 min. Amber
-    /// keeps the icon clearly visible (vs. secondaryLabelColor which
-    /// disappears on dark menu bars) while still reading as "not live."
-    /// Matches the STALE badge color in the popover.
     private static let amber = NSColor(calibratedRed: 1.0,  green: 0.62, blue: 0.0,  alpha: 1.0)
+    private static let popoverSize = NSSize(width: 400, height: 520)
+
+    private func log(_ msg: String) {
+        let line = "\(ISO8601DateFormatter().string(from: Date())) \(msg)\n"
+        let url = URL(fileURLWithPath: NSHomeDirectory())
+            .appendingPathComponent(".ai-spending/spendtracker-launch.log")
+        if let data = line.data(using: .utf8) {
+            if FileManager.default.fileExists(atPath: url.path),
+               let h = try? FileHandle(forWritingTo: url) {
+                defer { try? h.close() }
+                _ = try? h.seekToEnd()
+                try? h.write(contentsOf: data)
+            } else {
+                try? data.write(to: url)
+            }
+        }
+        NSLog("SpendTracker %@", msg)
+    }
+
+    func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { false }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        if let btn = statusItem.button {
+        log("applicationDidFinishLaunching begin")
+        UserDefaults.standard.set(false, forKey: "NSQuitAlwaysKeepsWindows")
+        if #available(macOS 11.0, *) {
+            NSWindow.allowsAutomaticWindowTabbing = false
+        }
+        // Menu-bar-only utility: UI drops from the status item, not a free window.
+        let ok = NSApp.setActivationPolicy(.accessory)
+        log("setActivationPolicy(.accessory) -> \(ok)")
+
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        item.isVisible = true
+        item.autosaveName = "SpendTracker.main"
+        if let btn = item.button {
             btn.target = self
             btn.action = #selector(togglePopover(_:))
             btn.imagePosition = .imageOnly
+            btn.title = ""
+            btn.toolTip = "SpendTracker — AI API spend"
+            btn.appearsDisabled = false
+            btn.image = renderIcon(total: store.state.headlineUSD, stale: store.isStale)
+            log("statusItem.button ok")
+        } else {
+            log("STATUS ITEM BUTTON NIL")
         }
+        self.statusItem = item
 
-        popover = NSPopover()
-        popover.behavior = .transient
-        popover.animates = true
-        popover.appearance = NSAppearance(named: .darkAqua)
-        popover.contentSize = NSSize(width: 380, height: 440)
-        popover.contentViewController = NSHostingController(
-            rootView: MenuBarView().environmentObject(store)
+        // Popover attached under the menu-bar icon — not detachable / not free-floating.
+        let pop = NSPopover()
+        pop.behavior = .transient
+        pop.animates = true
+        pop.appearance = NSAppearance(named: .darkAqua)
+        pop.contentSize = Self.popoverSize
+        pop.delegate = self
+        pop.contentViewController = NSHostingController(
+            rootView: MenuBarView()
+                .environmentObject(store)
+                .frame(width: Self.popoverSize.width, height: Self.popoverSize.height)
         )
+        self.popover = pop
+        log("popover ready (menu-bar attached, transient)")
+
+        // Debug / proof capture: open popover once after first paint when requested.
+        if ProcessInfo.processInfo.environment["SPENDTRACKER_OPEN_POPOVER"] == "1" {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+                guard let self, let btn = self.statusItem?.button else { return }
+                self.showPopover(relativeTo: btn)
+                self.log("auto-opened popover (SPENDTRACKER_OPEN_POPOVER=1)")
+            }
+        }
 
         store.$state
             .combineLatest(store.$isStale)
             .receive(on: RunLoop.main)
-            .sink { [weak self] state, isStale in
+            .sink { [weak self] _, isStale in
                 guard let self else { return }
-                // Headline = v2 yesterday total + today_estimate when available;
-                // falls back to v1 proxy total when registry isn't installed.
-                let total = state.headlineUSD
-                if self.lastTotal >= 0, abs(total - self.lastTotal) > 1e-9 {
+                // Menu bar neon = REAL API $ only (OpenRouter etc).
+                // Subscription shadow lives in the popover, not the badge.
+                let api = self.store.trackedApiUSD
+                let sub = self.store.trackedSubscriptionShadowUSD
+                if self.lastTotal >= 0, abs(api - self.lastTotal) > 1e-9 {
                     self.flashIntensity = 1.0
                 }
                 self.flashIntensity = max(0, self.flashIntensity - 0.25)
-                self.lastTotal = total
-                self.statusItem.button?.image = self.renderIcon(total: total, stale: isStale)
+                self.lastTotal = api
+                if let btn = self.statusItem?.button {
+                    btn.image = self.renderIcon(total: api, stale: isStale)
+                    btn.title = ""
+                    btn.imagePosition = .imageOnly
+                    btn.toolTip = String(
+                        format: "API (real) $%.6f · SUB shadow ≈$%.2f (not a bill)",
+                        api, sub
+                    )
+                }
+                self.statusItem?.isVisible = true
             }
             .store(in: &cancellables)
     }
 
     @objc private func togglePopover(_ sender: AnyObject?) {
-        guard let btn = statusItem.button else { return }
+        guard let popover, let btn = statusItem?.button else {
+            log("togglePopover: missing popover or button")
+            return
+        }
         if popover.isShown {
-            popover.performClose(sender)
+            closePopover()
         } else {
-            NSApp.activate(ignoringOtherApps: true)
-            popover.show(relativeTo: btn.bounds, of: btn, preferredEdge: .minY)
+            showPopover(relativeTo: btn)
         }
     }
 
+    private func showPopover(relativeTo btn: NSStatusBarButton) {
+        guard let popover else { return }
+        // Activate so transient popover stays up while interacting.
+        NSApp.activate(ignoringOtherApps: true)
+        popover.show(relativeTo: btn.bounds, of: btn, preferredEdge: .minY)
+        // Click outside closes (transient helps; global monitor as backup).
+        eventMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            self?.closePopover()
+        }
+        log("popover shown under status item")
+    }
+
+    private func closePopover() {
+        popover?.performClose(nil)
+        if let eventMonitor {
+            NSEvent.removeMonitor(eventMonitor)
+            self.eventMonitor = nil
+        }
+    }
+
+    // MARK: - NSPopoverDelegate
+
+    func popoverDidClose(_ notification: Notification) {
+        if let eventMonitor {
+            NSEvent.removeMonitor(eventMonitor)
+            self.eventMonitor = nil
+        }
+    }
+
+    // MARK: - Menu bar icon
+
     private func renderIcon(total: Double, stale: Bool) -> NSImage {
-        // Menu-bar icon is drawn programmatically at native resolution
-        // rather than rasterized from the dock-icon SVG — the detailed
-        // shield-and-pulse mark loses all legibility at 20pt. The
-        // dock/Finder icon is still the rich AppMark; this is a
-        // separate, deliberately simple high-contrast mark optimized
-        // for the menu bar.
         let neon = AppDelegate.neon
         let amber = AppDelegate.amber
         let main: NSColor = stale ? amber : neon
-
-        // Even in the stale state we keep a soft halo so the icon stands
-        // out on dark menu bars. The amber+halo combo reads as "warning,
-        // not live" without disappearing into the background.
         let glow: CGFloat = stale ? 0.5 : (0.65 + 0.35 * flashIntensity)
 
         let totalStr = String(format: "$%.2f", total)
         let costFont = NSFont.monospacedSystemFont(ofSize: 14, weight: .bold)
-
         let costShadow = NSShadow()
         costShadow.shadowColor = main.withAlphaComponent(min(1.0, glow * 0.9))
         costShadow.shadowBlurRadius = 3 + 4 * glow
         costShadow.shadowOffset = .zero
-        // Shadow lives in the graphics context (see the disc draw below), not in
-        // the attributes dict. macOS 26.x crashed inside -[NSDictionary
-        // initWithDictionary:copyItems:] when NSShadow was an attribute value.
         let costAttrs: [NSAttributedString.Key: Any] = [
             .font: costFont,
             .foregroundColor: main,
@@ -117,10 +197,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let circleRect = NSRect(x: leftPad, y: (totalH - circleD) / 2, width: circleD, height: circleD)
 
-        // Filled neon disc with a soft halo. High contrast against any
-        // menu-bar background (light or dark wallpaper, accessibility
-        // tints, etc.) — that's what was missing with the rasterized
-        // dark-fill shield.
         let circleShadow = NSShadow()
         circleShadow.shadowColor = main.withAlphaComponent(min(1.0, glow))
         circleShadow.shadowBlurRadius = 5 + 5 * glow
@@ -129,14 +205,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         main.setFill()
         NSBezierPath(ovalIn: circleRect).fill()
 
-        // Reset shadow state before drawing the inner glyph so the
-        // black "$" doesn't itself emit a halo.
         let clearShadow = NSShadow()
         clearShadow.shadowColor = .clear
         clearShadow.set()
 
-        // Bold black "$" stamped into the disc. Black on neon green is
-        // the highest-contrast pairing on a 20pt target.
         let dollar = "$" as NSString
         let dollarFont = NSFont.systemFont(ofSize: 13, weight: .black)
         let dollarAttrs: [NSAttributedString.Key: Any] = [
