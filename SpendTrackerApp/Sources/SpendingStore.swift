@@ -341,7 +341,8 @@ final class SpendingStore: ObservableObject {
     init() {
         reload()
         checkProxy()
-        timer = Timer.scheduledTimer(withTimeInterval: 5.0, repeats: true) { [weak self] _ in
+        // 2s poll so Hub/$ badge tick as proxy writes state.json per call.
+        timer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 self?.reload()
                 self?.checkProxy()
@@ -1123,6 +1124,7 @@ os.replace(tmp.name, state_file)
     }
 
     /// Real pay-as-you-go dollars today (tracked API keys only).
+    /// Prefer ``hubApiUSD`` for Subscription Hub (includes untracked keys with spend).
     var trackedApiUSD: Double {
         state.byKey.filter { $0.tracked && $0.kind == .api }.reduce(0) { $0 + $1.usd }
     }
@@ -1134,6 +1136,47 @@ os.replace(tmp.name, state_file)
 
     var trackedSubscriptionTokens: Int {
         state.byKey.filter { $0.tracked && $0.kind == .subscription }.reduce(0) { $0 + $1.tokens }
+    }
+
+    // MARK: - Hub aggregates (never zeroed by track/hide prefs)
+
+    /// Pay-as-you-go $ today across **all** API keys with activity (Hub + menu bar truth).
+    var hubApiUSD: Double {
+        let fromKeys = state.byKey
+            .filter { $0.kind == .api && ($0.usd > 0 || $0.requests > 0) }
+            .reduce(0.0) { $0 + $1.usd }
+        if fromKeys > 0.0000001 { return fromKeys }
+        // Fallback: provider bucket for openrouter etc. when prefs hide rows.
+        return state.byProvider
+            .filter { $0.provider.lowercased() == "openrouter" }
+            .reduce(0.0) { $0 + $1.usd }
+    }
+
+    /// Sum of receipt-backed monthly plan fees across Hub seats.
+    var hubPlanUSD: Double {
+        subscriptionRollups.reduce(0.0) { $0 + $1.planUSD }
+    }
+
+    /// Shadow metered $ for all subscription keys (tracked or not).
+    var hubShadowUSD: Double {
+        let fromKeys = state.byKey
+            .filter { $0.kind == .subscription }
+            .reduce(0.0) { $0 + $1.usd }
+        if fromKeys > 0.0000001 { return fromKeys }
+        // Fallback anthropic provider total when all keys untracked.
+        return state.byProvider
+            .filter { $0.provider.lowercased() == "anthropic" }
+            .reduce(0.0) { $0 + $1.usd }
+    }
+
+    /// All active keys ranked by burn — feeds Hub heatmap inventory.
+    var hubKeyInventory: [KeyEntry] {
+        state.byKey
+            .filter { $0.usd > 0 || $0.requests > 0 }
+            .sorted {
+                if abs($0.usd - $1.usd) > 1e-12 { return $0.usd > $1.usd }
+                return $0.requests > $1.requests
+            }
     }
 
     func startProxy() {

@@ -13,26 +13,89 @@ STATE_FILE = STATE_DIR / "state.json"
 _PRICING_FILE = Path(__file__).parent.parent / "proxy" / "pricing.json"
 
 _pricing_cache: Optional[dict] = None
+_pricing_mtime: Optional[float] = None
 
 
 def _load_pricing() -> dict:
-    global _pricing_cache
-    if _pricing_cache is None:
+    """Load pricing.json, reloading automatically when the file changes on disk.
+
+    Hot-reload matters: new Claude model ids show up weekly and a long-lived
+    proxy would otherwise keep a stale map and price every call at $0.
+    """
+    global _pricing_cache, _pricing_mtime
+    try:
+        mtime = _PRICING_FILE.stat().st_mtime
+    except OSError:
+        mtime = None
+    if _pricing_cache is None or mtime != _pricing_mtime:
         with open(_PRICING_FILE) as f:
             _pricing_cache = json.load(f)
+        _pricing_mtime = mtime
     return _pricing_cache
 
 
 def _match_price(provider: str, model: str) -> Optional[dict]:
-    """Return {"input": float, "output": float} for the closest model match."""
+    """Return {"input": float, "output": float} for the closest model match.
+
+    Matching order (most specific first):
+    1. Exact key
+    2. Strip trailing ``-YYYYMMDD`` date suffix, exact again
+    3. Longest pricing key that is a prefix of the model (or stripped base)
+    4. Longest pricing key contained in the model string
+    5. Family fallback (opus / sonnet / haiku / gpt-4o / …) so unknown
+       dated variants never silently price at $0
+    """
+    import re
+
     provider_pricing = _load_pricing().get(provider, {})
+    if not model:
+        return None
     if model in provider_pricing:
         return provider_pricing[model]
+
+    # claude-sonnet-4-5-20250929 → claude-sonnet-4-5
+    base = re.sub(r"-\d{8}$", "", model)
+    if base in provider_pricing:
+        return provider_pricing[base]
+
     best, best_len = None, 0
     for key, prices in provider_pricing.items():
-        if model.startswith(key) and len(key) > best_len:
+        if not isinstance(prices, dict):
+            continue
+        if (model.startswith(key) or base.startswith(key)) and len(key) > best_len:
             best, best_len = prices, len(key)
-    return best
+    if best is not None:
+        return best
+
+    for key, prices in provider_pricing.items():
+        if not isinstance(prices, dict):
+            continue
+        if key in model and len(key) > best_len:
+            best, best_len = prices, len(key)
+    if best is not None:
+        return best
+
+    # Family fallbacks — keep shadow $ moving even when Anthropic ships a new id.
+    m = model.lower()
+    family_defaults: dict[str, dict] = {
+        "anthropic": {
+            "opus": {"input": 15.0, "output": 75.0},
+            "sonnet": {"input": 3.0, "output": 15.0},
+            "haiku": {"input": 0.8, "output": 4.0},
+        },
+        "openai": {
+            "gpt-4o-mini": {"input": 0.15, "output": 0.6},
+            "gpt-4o": {"input": 2.5, "output": 10.0},
+            "o1": {"input": 15.0, "output": 60.0},
+            "o3": {"input": 10.0, "output": 40.0},
+            "o4-mini": {"input": 1.1, "output": 4.4},
+        },
+    }
+    fam = family_defaults.get(provider, {})
+    for token, prices in fam.items():
+        if token in m:
+            return prices
+    return None
 
 
 def _empty_state() -> dict:
@@ -117,14 +180,24 @@ def record_usage(
     cache_read: int = 0,
     key_fp: Optional[str] = None,
     key_tail: Optional[str] = None,
+    cost_usd: Optional[float] = None,
 ) -> float:
     """Record one API call. Returns the call's USD cost so the proxy can
     feed it directly into the burn-rate buffer without re-doing the
-    pricing lookup."""
-    prices = _match_price(provider, model)
+    pricing lookup.
+
+    Prefer vendor-reported ``cost_usd`` when present (OpenRouter returns
+    exact per-call cost). Fall back to local pricing.json rates.
+    """
     cost = 0.0
-    if prices:
-        cost = (input_tokens * prices["input"] + output_tokens * prices["output"]) / 1_000_000
+    if cost_usd is not None and cost_usd >= 0:
+        cost = float(cost_usd)
+    else:
+        prices = _match_price(provider, model)
+        if prices:
+            cost = (
+                input_tokens * prices["input"] + output_tokens * prices["output"]
+            ) / 1_000_000
 
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     lock_path = STATE_DIR / ".state.lock"

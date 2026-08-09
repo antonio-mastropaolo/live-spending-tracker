@@ -1,14 +1,18 @@
 import json
-from typing import Optional, Tuple
+from typing import Optional, Tuple, Union
 
 # (input_tokens, output_tokens, model, cache_creation_tokens, cache_read_tokens)
-UsageResult = Tuple[int, int, str, int, int]
+# Optional 6th element: vendor-reported cost_usd (OpenRouter).
+UsageResult = Union[
+    Tuple[int, int, str, int, int],
+    Tuple[int, int, str, int, int, Optional[float]],
+]
 
 
 def extract_usage(
     provider: str, body: bytes, is_streaming: bool = False
 ) -> Optional[UsageResult]:
-    """Parse a response body and return usage 5-tuple or None."""
+    """Parse a response body and return usage 5- or 6-tuple or None."""
     if is_streaming:
         return _extract_streaming(provider, body)
     try:
@@ -26,11 +30,24 @@ def extract_usage(
                 usage.get("cache_read_input_tokens", 0),
             )
         if provider in ("openai", "mistral", "huggingface", "openrouter"):
+            usage = data["usage"]
+            vendor_cost = None
+            if provider == "openrouter":
+                raw = usage.get("cost")
+                if raw is None:
+                    raw = usage.get("total_cost")
+                if raw is not None:
+                    try:
+                        vendor_cost = float(raw)
+                    except (TypeError, ValueError):
+                        vendor_cost = None
             return (
-                data["usage"]["prompt_tokens"],
-                data["usage"]["completion_tokens"],
+                usage["prompt_tokens"],
+                usage["completion_tokens"],
                 data.get("model", "unknown"),
-                0, 0,
+                0,
+                0,
+                vendor_cost,
             )
         if provider == "gemini":
             meta = data.get("usageMetadata", {})

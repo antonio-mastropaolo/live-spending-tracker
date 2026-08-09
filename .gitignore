@@ -21,3 +21,6 @@ design/avatars/*.jpg
 design/avatars/*.png
 !design/avatars/thumb-*.jpg
 !design/avatars/antonio-256.jpg
+
+# brainstorm companion
+.superpowers/

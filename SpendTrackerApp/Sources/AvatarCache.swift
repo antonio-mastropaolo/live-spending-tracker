@@ -7,9 +7,10 @@ import SwiftUI
 ///
 /// Priority:
 /// 1. Chrome signed-in Google `picture_url` (real account photos from Preferences)
-/// 2. Disk cache under `~/.ai-spending/avatars/`
-/// 3. Direct fetch of that Google lh3 URL
-/// 4. Never reuse a shared “organization headshot” across emails
+/// 2. Hashed disk cache `~/.ai-spending/avatars/<sha16>.jpg`
+/// 3. Seeded aliases: `google_<email>.jpg`, design/avatars, brand marks (Kimi/Grok)
+/// 4. Direct fetch of that Google lh3 URL
+/// 5. Never reuse a shared “organization headshot” across emails
 @MainActor
 final class AvatarCache: ObservableObject {
     static let shared = AvatarCache()
@@ -23,10 +24,58 @@ final class AvatarCache: ObservableObject {
         return u
     }()
 
+    /// Bundled design avatars next to the project (dev) or Application Support seeds.
+    private let designAvatarDir: URL = {
+        // Prefer repo design/avatars when developing from source tree
+        let candidates = [
+            URL(fileURLWithPath: NSHomeDirectory())
+                .appendingPathComponent("Projects/live-spending-tracker/design/avatars"),
+            Bundle.main.bundleURL
+                .deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("design/avatars"),
+        ]
+        for c in candidates where FileManager.default.fileExists(atPath: c.path) {
+            return c
+        }
+        return URL(fileURLWithPath: NSHomeDirectory())
+            .appendingPathComponent(".ai-spending/avatars")
+    }()
+
     private var inFlight = Set<String>()
     /// email(lower) → Google picture URL from Chrome Preferences
     private var chromePictureURLs: [String: String] = [:]
     private var chromeIndexLoaded = false
+
+    /// Explicit email → relative seed filename (under cacheDir or designAvatarDir).
+    private let seedFiles: [String: [String]] = [
+        "amastro1996@gmail.com": [
+            "google_amastro1996_at_gmail_com.jpg",
+            "amastro1996.jpg",
+            "antonio-256.jpg",
+        ],
+        "aura.se.lab@gmail.com": [
+            "google_aura_se_lab_at_gmail_com.jpg",
+            "aura.se.lab.jpg",
+        ],
+        "antoniomastropaolo1@gmail.com": [
+            "google_antoniomastropaolo1_at_gmail_com.jpg",
+            "antoniomastropaolo1.jpg",
+            "antonio-256.jpg",
+        ],
+        "amastropaolo@wm.edu": [
+            "google_amastropaolo_at_wm_edu.jpg",
+            "amastropaolo-wm.jpg",
+        ],
+        "kimi@moonshot.cn": [
+            "brand_kimi.jpg",
+            "01a9e0d4ec355308.jpg",
+        ],
+        "grok@x.ai": [
+            "brand_grok.jpg",
+            "a82363f00b73ad45.jpg",
+        ],
+    ]
 
     func image(for email: String) -> NSImage? {
         let key = email.lowercased()
@@ -35,6 +84,12 @@ final class AvatarCache: ObservableObject {
         if let disk = loadFromDisk(email: key) {
             images[key] = disk
             return disk
+        }
+        if let seeded = loadSeeded(email: key) {
+            images[key] = seeded
+            // Persist to hash path so next launch is O(1)
+            saveToDisk(email: key, image: seeded)
+            return seeded
         }
         return nil
     }
@@ -70,6 +125,19 @@ final class AvatarCache: ObservableObject {
             return
         }
 
+        if let seeded = loadSeeded(email: key) {
+            saveToDisk(email: key, image: seeded)
+            images[key] = seeded
+            return
+        }
+
+        // Product brand generated marks for synthetic seats
+        if let brand = brandMark(for: key) {
+            saveToDisk(email: key, image: brand)
+            images[key] = brand
+            return
+        }
+
         // Last resort: monogram only (do NOT assign one headshot to every email)
     }
 
@@ -78,7 +146,7 @@ final class AvatarCache: ObservableObject {
         images.removeAll()
         chromeIndexLoaded = false
         chromePictureURLs.removeAll()
-        // Remove hashed jpg caches but keep debug dumps / antonio-256 if present
+        // Remove hashed jpg caches but keep debug dumps / antonio-256 / brands if present
         if let files = try? FileManager.default.contentsOfDirectory(at: cacheDir, includingPropertiesForKeys: nil) {
             for f in files {
                 let n = f.lastPathComponent
@@ -144,8 +212,70 @@ final class AvatarCache: ObservableObject {
     private func loadFromDisk(email: String) -> NSImage? {
         let f = cacheFile(email: email)
         guard FileManager.default.fileExists(atPath: f.path) else { return nil }
-        // Also accept pre-seeded google_<email>.jpg from tooling
         return NSImage(contentsOf: f)
+    }
+
+    /// google_* seeds, design/avatars, brand marks.
+    private func loadSeeded(email: String) -> NSImage? {
+        let key = email.lowercased()
+        var names = seedFiles[key] ?? []
+
+        // Auto google_ alias: google_amastro1996_at_gmail_com.jpg
+        let googleAlias = "google_" + key
+            .replacingOccurrences(of: "@", with: "_at_")
+            .replacingOccurrences(of: ".", with: "_")
+            + ".jpg"
+        names.append(googleAlias)
+
+        // Local-part from design folder
+        if let local = key.split(separator: "@").first {
+            names.append("\(local).jpg")
+            names.append("thumb-\(local).jpg")
+        }
+
+        let dirs = [cacheDir, designAvatarDir]
+        for name in names {
+            for dir in dirs {
+                let url = dir.appendingPathComponent(name)
+                if let img = NSImage(contentsOf: url), (img.size.width * img.size.height) > 1 {
+                    return img
+                }
+            }
+        }
+        return nil
+    }
+
+    /// In-app generated brand tile when no file exists (Kimi / Grok synthetic seats).
+    private func brandMark(for email: String) -> NSImage? {
+        let key = email.lowercased()
+        let spec: (NSColor, String)? = {
+            if key.contains("kimi") || key.contains("moonshot") {
+                return (NSColor(calibratedRed: 0.49, green: 0.36, blue: 1.0, alpha: 1), "K")
+            }
+            if key.contains("grok") || key.contains("x.ai") {
+                return (NSColor(calibratedRed: 0.91, green: 0.72, blue: 0.14, alpha: 1), "G")
+            }
+            return nil
+        }()
+        guard let (color, letter) = spec else { return nil }
+
+        let size: CGFloat = 256
+        let img = NSImage(size: NSSize(width: size, height: size))
+        img.lockFocus()
+        color.setFill()
+        let path = NSBezierPath(roundedRect: NSRect(x: 0, y: 0, width: size, height: size),
+                                xRadius: 72, yRadius: 72)
+        path.fill()
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 120, weight: .bold),
+            .foregroundColor: NSColor.white,
+        ]
+        let s = letter as NSString
+        let ts = s.size(withAttributes: attrs)
+        s.draw(at: NSPoint(x: (size - ts.width) / 2, y: (size - ts.height) / 2 - 8),
+               withAttributes: attrs)
+        img.unlockFocus()
+        return img
     }
 
     private func saveToDisk(email: String, image: NSImage) {
@@ -191,6 +321,8 @@ struct AccountAvatarView: View {
             Color(red: 0.25, green: 0.65, blue: 0.45),
             Color(red: 0.80, green: 0.58, blue: 0.22),
             Color(red: 0.55, green: 0.40, blue: 0.80),
+            Color(red: 0.49, green: 0.36, blue: 1.00), // Kimi purple
+            Color(red: 0.91, green: 0.72, blue: 0.14), // Grok gold
         ]
     }
 

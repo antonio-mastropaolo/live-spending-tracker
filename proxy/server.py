@@ -114,7 +114,9 @@ async def proxy_handler(request: web.Request) -> web.Response:
                 try:
                     usage = extract_usage(provider, resp_body, is_streaming=is_streaming)
                     if usage:
-                        in_tok, out_tok, model, cache_create, cache_read = usage
+                        # 5-tuple legacy or 6-tuple with vendor cost_usd
+                        in_tok, out_tok, model, cache_create, cache_read = usage[:5]
+                        vendor_cost = usage[5] if len(usage) > 5 else None
                         kfp, ktail = (key_fp_tail or (None, None))
                         # record_usage returns the per-call cost so we can
                         # feed the burn-rate buffer with a real number rather
@@ -123,6 +125,7 @@ async def proxy_handler(request: web.Request) -> web.Response:
                             provider, model, in_tok, out_tok,
                             cache_creation=cache_create, cache_read=cache_read,
                             key_fp=kfp, key_tail=ktail,
+                            cost_usd=vendor_cost,
                         ) or 0.0
                         _burn_buffer.record(call_cost)
                         # v2 today-estimate hook. Mirror the v1 total into the

@@ -102,8 +102,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 guard let self else { return }
                 // Menu bar neon = REAL API $ only (OpenRouter etc).
                 // Subscription shadow lives in the popover, not the badge.
-                let api = self.store.trackedApiUSD
-                let sub = self.store.trackedSubscriptionShadowUSD
+                let api = self.store.hubApiUSD
+                let sub = self.store.hubShadowUSD
                 if self.lastTotal >= 0, abs(api - self.lastTotal) > 1e-9 {
                     self.flashIntensity = 1.0
                 }
@@ -113,9 +113,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                     btn.image = self.renderIcon(total: api, stale: isStale)
                     btn.title = ""
                     btn.imagePosition = .imageOnly
+                    let plan = self.store.hubPlanUSD
                     btn.toolTip = String(
-                        format: "API (real) $%.6f · SUB shadow ≈$%.2f (not a bill)",
-                        api, sub
+                        format: "API (real) $%.4f · plans $%.0f/mo · shadow ≈$%.2f",
+                        api, plan, sub
                     )
                 }
                 self.statusItem?.isVisible = true
