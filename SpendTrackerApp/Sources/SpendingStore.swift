@@ -1138,45 +1138,78 @@ os.replace(tmp.name, state_file)
         state.byKey.filter { $0.tracked && $0.kind == .subscription }.reduce(0) { $0 + $1.tokens }
     }
 
-    // MARK: - Hub aggregates (never zeroed by track/hide prefs)
+    // MARK: - Hub aggregates (tracked keys drive day $ + tokens)
 
-    /// Pay-as-you-go $ today across **all** API keys with activity (Hub + menu bar truth).
-    var hubApiUSD: Double {
-        let fromKeys = state.byKey
-            .filter { $0.kind == .api && ($0.usd > 0 || $0.requests > 0) }
-            .reduce(0.0) { $0 + $1.usd }
-        if fromKeys > 0.0000001 { return fromKeys }
-        // Fallback: provider bucket for openrouter etc. when prefs hide rows.
-        return state.byProvider
-            .filter { $0.provider.lowercased() == "openrouter" }
-            .reduce(0.0) { $0 + $1.usd }
-    }
-
-    /// Sum of receipt-backed monthly plan fees across Hub seats.
-    var hubPlanUSD: Double {
-        subscriptionRollups.reduce(0.0) { $0 + $1.planUSD }
-    }
-
-    /// Shadow metered $ for all subscription keys (tracked or not).
-    var hubShadowUSD: Double {
-        let fromKeys = state.byKey
-            .filter { $0.kind == .subscription }
-            .reduce(0.0) { $0 + $1.usd }
-        if fromKeys > 0.0000001 { return fromKeys }
-        // Fallback anthropic provider total when all keys untracked.
-        return state.byProvider
-            .filter { $0.provider.lowercased() == "anthropic" }
-            .reduce(0.0) { $0 + $1.usd }
-    }
-
-    /// All active keys ranked by burn — feeds Hub heatmap inventory.
+    /// Active keys with spend/requests (inventory source).
     var hubKeyInventory: [KeyEntry] {
         state.byKey
             .filter { $0.usd > 0 || $0.requests > 0 }
             .sorted {
+                // Tracked first, then burn.
+                if $0.tracked != $1.tracked { return $0.tracked && !$1.tracked }
                 if abs($0.usd - $1.usd) > 1e-12 { return $0.usd > $1.usd }
                 return $0.requests > $1.requests
             }
+    }
+
+    /// Keys opted into day consumption (eye on).
+    var hubTrackedKeys: [KeyEntry] {
+        hubKeyInventory.filter(\.tracked)
+    }
+
+    /// Pay-as-you-go $ today for **tracked** API keys only.
+    var hubApiUSD: Double {
+        hubTrackedKeys.filter { $0.kind == .api }.reduce(0.0) { $0 + $1.usd }
+    }
+
+    /// Sum of receipt-backed monthly plan fees across Hub seats (catalog, not key-scoped).
+    var hubPlanUSD: Double {
+        subscriptionRollups.reduce(0.0) { $0 + $1.planUSD }
+    }
+
+    /// Shadow metered $ for **tracked** subscription keys.
+    var hubShadowUSD: Double {
+        hubTrackedKeys.filter { $0.kind == .subscription }.reduce(0.0) { $0 + $1.usd }
+    }
+
+    /// Combined tracked day burn (API real + sub shadow).
+    var hubTrackedUSD: Double {
+        hubTrackedKeys.reduce(0.0) { $0 + $1.usd }
+    }
+
+    /// Tokens today across tracked keys (input + output).
+    var hubTrackedTokens: Int {
+        hubTrackedKeys.reduce(0) { $0 + $1.tokens }
+    }
+
+    var hubTrackedRequests: Int {
+        hubTrackedKeys.reduce(0) { $0 + $1.requests }
+    }
+
+    var hubTrackedInputTokens: Int {
+        hubTrackedKeys.reduce(0) { $0 + $1.inputTokens }
+    }
+
+    var hubTrackedOutputTokens: Int {
+        hubTrackedKeys.reduce(0) { $0 + $1.outputTokens }
+    }
+
+    /// Bulk track/untrack every active key (inventory).
+    func setAllActiveKeysTracked(_ tracked: Bool) {
+        var dirty = false
+        for entry in hubKeyInventory {
+            var pref = keyPrefs.keys[entry.id]
+                ?? KeyPref.defaultFor(provider: entry.provider)
+            if pref.tracked != tracked {
+                pref.tracked = tracked
+                keyPrefs.keys[entry.id] = pref
+                dirty = true
+            }
+        }
+        if dirty {
+            keyPrefs.save()
+            applyKeyPrefsToState()
+        }
     }
 
     func startProxy() {

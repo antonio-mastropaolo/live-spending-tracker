@@ -32,12 +32,23 @@ struct SubscriptionHubOverview: View {
                 LivePulsePill(running: store.proxyRunning, stale: store.isStale)
             }
 
-            // Triple metric tiles: API bill · plan fees · shadow
+            // Triple metric tiles: API bill · plan fees · shadow (tracked keys)
             HubMetricTiles(
                 apiUSD: store.hubApiUSD,
                 planUSD: store.hubPlanUSD,
                 shadowUSD: store.hubShadowUSD,
                 emailCount: store.subscriptionRollups.count
+            )
+
+            // Day consumption from tracked keys ($ + tokens + req)
+            TrackedDayConsumptionBar(
+                usd: store.hubTrackedUSD,
+                tokens: store.hubTrackedTokens,
+                inputTokens: store.hubTrackedInputTokens,
+                outputTokens: store.hubTrackedOutputTokens,
+                requests: store.hubTrackedRequests,
+                trackedCount: store.hubTrackedKeys.count,
+                totalKeys: store.hubKeyInventory.count
             )
 
             // By email / product
@@ -72,7 +83,7 @@ struct SubscriptionHubOverview: View {
                 }
             }
 
-            // Key inventory heatmap (most used first)
+            // Key inventory heatmap (most used first) + per-key track
             let inventory = store.hubKeyInventory
             if !inventory.isEmpty {
                 HStack(spacing: 8) {
@@ -88,15 +99,33 @@ struct SubscriptionHubOverview: View {
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(Palette.labelSoft)
                     Spacer()
-                    Text("\(inventory.count) keys")
+                    Text("\(store.hubTrackedKeys.count)/\(inventory.count) tracked")
                         .font(.system(size: 10, weight: .medium, design: .monospaced))
                         .foregroundStyle(Palette.labelMuted)
                     Button {
-                        showAllKeys.toggle()
+                        store.setAllActiveKeysTracked(true)
                     } label: {
-                        Text(showAllKeys ? "top 8" : "all")
+                        Text("all")
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(Palette.cyan)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Track every key — counts in day $ and tokens")
+                    Button {
+                        store.setAllActiveKeysTracked(false)
+                    } label: {
+                        Text("none")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(Palette.labelMuted)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Untrack all keys")
+                    Button {
+                        showAllKeys.toggle()
+                    } label: {
+                        Text(showAllKeys ? "top 8" : "more")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(Palette.cyan.opacity(0.85))
                     }
                     .buttonStyle(.plain)
                 }
@@ -175,9 +204,112 @@ struct SubscriptionHubOverview: View {
     }
 }
 
+// MARK: - Tracked day consumption ($ + tokens)
+
+private struct TrackedDayConsumptionBar: View {
+    let usd: Double
+    let tokens: Int
+    let inputTokens: Int
+    let outputTokens: Int
+    let requests: Int
+    let trackedCount: Int
+    let totalKeys: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "gauge.with.dots.needle.33percent")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Palette.cyan)
+                Text("TODAY · TRACKED")
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(0.5)
+                    .foregroundStyle(Palette.labelMuted)
+                Spacer()
+                Text("\(trackedCount)/\(totalKeys) keys")
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(Palette.labelMuted)
+            }
+
+            HStack(spacing: 0) {
+                consumptionCell(
+                    label: "BURN",
+                    value: formatSpendUSD(usd),
+                    sub: trackedCount == 0 ? "track keys ↓" : "api + shadow",
+                    color: Palette.cyan
+                )
+                divider
+                consumptionCell(
+                    label: "TOKENS",
+                    value: compactTokens(tokens),
+                    sub: "in \(compactTokens(inputTokens)) · out \(compactTokens(outputTokens))",
+                    color: Palette.amber
+                )
+                divider
+                consumptionCell(
+                    label: "REQS",
+                    value: requests.formatted(),
+                    sub: "calls today",
+                    color: Color.white.opacity(0.85)
+                )
+            }
+        }
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [Color(red: 0.09, green: 0.12, blue: 0.16), Color(white: 0.08)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(Palette.cyan.opacity(0.2), lineWidth: 0.5)
+        )
+    }
+
+    private var divider: some View {
+        Rectangle()
+            .fill(Color.white.opacity(0.08))
+            .frame(width: 0.5)
+            .padding(.vertical, 4)
+    }
+
+    private func consumptionCell(label: String, value: String, sub: String, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(label)
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(Palette.labelMuted)
+            Text(value)
+                .font(.system(size: 15, weight: .bold, design: .monospaced))
+                .foregroundStyle(color)
+                .monospacedDigit()
+                .minimumScaleFactor(0.7)
+                .lineLimit(1)
+            Text(sub)
+                .font(.system(size: 9))
+                .foregroundStyle(Palette.labelMuted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 8)
+    }
+
+    private func compactTokens(_ n: Int) -> String {
+        if n >= 1_000_000 { return String(format: "%.2fM", Double(n) / 1_000_000) }
+        if n >= 1_000 { return String(format: "%.1fK", Double(n) / 1_000) }
+        return "\(n)"
+    }
+}
+
 // MARK: - Key usage heatmap
 
 private struct KeyUsageHeatmap: View {
+    @EnvironmentObject private var store: SpendingStore
     let keys: [KeyEntry]
 
     private var maxUSD: Double {
@@ -200,12 +332,13 @@ private struct KeyUsageHeatmap: View {
                             RoundedRectangle(cornerRadius: 4, style: .continuous)
                                 .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
                         )
+                        .opacity(k.tracked ? 1 : 0.35)
 
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
                             Text(k.displayLabel ?? "…\(k.tail)")
                                 .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                .foregroundStyle(Palette.textPrimary)
+                                .foregroundStyle(k.tracked ? Palette.textPrimary : Palette.labelMuted)
                                 .lineLimit(1)
                             Text(k.provider)
                                 .font(.system(size: 9, weight: .medium))
@@ -226,6 +359,7 @@ private struct KeyUsageHeatmap: View {
                                 Capsule()
                                     .fill(heatColor(for: k))
                                     .frame(width: max(3, geo.size.width * intensity(for: k)))
+                                    .opacity(k.tracked ? 1 : 0.35)
                             }
                         }
                         .frame(height: 3)
@@ -235,14 +369,45 @@ private struct KeyUsageHeatmap: View {
                     VStack(alignment: .trailing, spacing: 1) {
                         Text(k.kind == .subscription ? "≈" + formatSpendUSD(k.usd) : formatSpendUSD(k.usd))
                             .font(.system(size: 11, weight: .bold, design: .monospaced))
-                            .foregroundStyle(k.kind == .subscription ? Palette.amber : Palette.cyan)
+                            .foregroundStyle(
+                                k.tracked
+                                    ? (k.kind == .subscription ? Palette.amber : Palette.cyan)
+                                    : Palette.labelMuted
+                            )
                         Text("\(k.requests) req · \(compactTokens(k.tokens))")
                             .font(.system(size: 9, design: .monospaced))
                             .foregroundStyle(Palette.labelMuted)
                     }
+
+                    // Track / monitor toggle — feeds TODAY · TRACKED totals
+                    Button {
+                        store.setProxyKeyTracked(k.id, !k.tracked)
+                    } label: {
+                        Image(systemName: k.tracked ? "eye.fill" : "eye.slash")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(k.tracked ? Palette.cyan : Palette.labelMuted.opacity(0.55))
+                            .frame(width: 28, height: 28)
+                            .background(
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(k.tracked ? Palette.cyan.opacity(0.14) : Color.white.opacity(0.04))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .strokeBorder(
+                                        k.tracked ? Palette.cyan.opacity(0.35) : Color.white.opacity(0.08),
+                                        lineWidth: 0.5
+                                    )
+                            )
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(k.tracked
+                          ? "Stop tracking — remove from day $ and tokens"
+                          : "Track this key — include in day $ and tokens")
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)
+                .opacity(k.tracked ? 1 : 0.72)
                 if idx < keys.count - 1 {
                     Rectangle().fill(Color.white.opacity(0.05)).frame(height: 0.5)
                 }
