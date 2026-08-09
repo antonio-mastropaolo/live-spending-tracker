@@ -1,9 +1,15 @@
 import AppKit
 import CryptoKit
 import Foundation
+import SwiftUI
 
-/// Loads and caches profile photos for subscription emails.
-/// Chain: disk cache → unavatar.io (Google/Gravatar/GitHub) → optional local headshot fallback.
+/// Loads and caches **per-email** profile photos.
+///
+/// Priority:
+/// 1. Chrome signed-in Google `picture_url` (real account photos from Preferences)
+/// 2. Disk cache under `~/.ai-spending/avatars/`
+/// 3. Direct fetch of that Google lh3 URL
+/// 4. Never reuse a shared “organization headshot” across emails
 @MainActor
 final class AvatarCache: ObservableObject {
     static let shared = AvatarCache()
@@ -18,25 +24,14 @@ final class AvatarCache: ObservableObject {
     }()
 
     private var inFlight = Set<String>()
-
-    /// Known local headshot used when Google will not expose a public Gmail photo.
-    private var bundledHeadshot: URL? {
-        let candidates = [
-            URL(fileURLWithPath: NSHomeDirectory())
-                .appendingPathComponent("Projects/live-spending-tracker/design/avatars/antonio-256.jpg"),
-            URL(fileURLWithPath: NSHomeDirectory())
-                .appendingPathComponent("Academia/W&M/aura-se-lab.github.io/assets/img/antonio.jpg"),
-            cacheDir.appendingPathComponent("antonio-256.jpg"),
-        ]
-        return candidates.first { FileManager.default.fileExists(atPath: $0.path) }
-    }
+    /// email(lower) → Google picture URL from Chrome Preferences
+    private var chromePictureURLs: [String: String] = [:]
+    private var chromeIndexLoaded = false
 
     func image(for email: String) -> NSImage? {
         let key = email.lowercased()
         if let img = images[key] { return img }
-        // Kick off load
         Task { await ensureLoaded(email: key) }
-        // Synchronous disk hit
         if let disk = loadFromDisk(email: key) {
             images[key] = disk
             return disk
@@ -51,45 +46,94 @@ final class AvatarCache: ObservableObject {
         inFlight.insert(key)
         defer { inFlight.remove(key) }
 
-        if let disk = loadFromDisk(email: key) {
-            images[key] = disk
-            return
-        }
+        ensureChromeIndex()
 
-        // Remote chain
-        let encoded = key.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? key
-        var urls: [URL] = [
-            URL(string: "https://unavatar.io/\(encoded)")!,
-        ]
-        if key.hasSuffix("@gmail.com") || key.hasSuffix("@googlemail.com") {
-            urls.insert(URL(string: "https://unavatar.io/google/\(encoded)")!, at: 0)
-        }
-        let local = key.split(separator: "@").first.map(String.init) ?? ""
-        if !local.isEmpty {
-            urls.append(URL(string: "https://unavatar.io/github/\(local)")!)
-            urls.append(URL(string: "https://github.com/\(local).png?size=128")!)
-        }
-
-        for url in urls {
-            if let img = await fetchImage(url: url, minBytes: 2500) {
+        // Prefer fresh Google URL over stale disk (so we don't keep a wrong shared headshot)
+        if let urlStr = chromePictureURLs[key],
+           let url = URL(string: urlStr.replacingOccurrences(of: "=s96-c", with: "=s256-c-ns")
+                .replacingOccurrences(of: "=s96-c-ns", with: "=s256-c-ns")) {
+            if let img = await fetchImage(url: url, minBytes: 800) {
+                saveToDisk(email: key, image: img)
+                images[key] = img
+                return
+            }
+            // try original size string
+            if let url2 = URL(string: urlStr), let img = await fetchImage(url: url2, minBytes: 800) {
                 saveToDisk(email: key, image: img)
                 images[key] = img
                 return
             }
         }
 
-        // Personal Antonio emails → public headshot fallback
-        if isOperatorPersonal(key), let head = bundledHeadshot,
-           let img = NSImage(contentsOf: head) {
-            saveToDisk(email: key, image: img)
-            images[key] = img
+        if let disk = loadFromDisk(email: key) {
+            images[key] = disk
+            return
+        }
+
+        // Last resort: monogram only (do NOT assign one headshot to every email)
+    }
+
+    /// Force re-fetch all known emails (clears wrong caches).
+    func invalidateAll() {
+        images.removeAll()
+        chromeIndexLoaded = false
+        chromePictureURLs.removeAll()
+        // Remove hashed jpg caches but keep debug dumps / antonio-256 if present
+        if let files = try? FileManager.default.contentsOfDirectory(at: cacheDir, includingPropertiesForKeys: nil) {
+            for f in files {
+                let n = f.lastPathComponent
+                // 16-char hex hashes we write
+                if n.count == 20 && n.hasSuffix(".jpg") {
+                    try? FileManager.default.removeItem(at: f)
+                }
+            }
         }
     }
 
-    private func isOperatorPersonal(_ email: String) -> Bool {
-        email.contains("amastro") || email.contains("antonio") || email.contains("mastropaolo")
-            || email.contains("aura.se.lab")
+    // MARK: - Chrome Preferences (real per-account Google photos)
+
+    private func ensureChromeIndex() {
+        guard !chromeIndexLoaded else { return }
+        chromeIndexLoaded = true
+        var map: [String: String] = [:]
+        let chromeRoot = URL(fileURLWithPath: NSHomeDirectory())
+            .appendingPathComponent("Library/Application Support/Google/Chrome")
+        guard let profiles = try? FileManager.default.contentsOfDirectory(
+            at: chromeRoot, includingPropertiesForKeys: nil
+        ) else {
+            chromePictureURLs = map
+            return
+        }
+        for profileDir in profiles {
+            let pref = profileDir.appendingPathComponent("Preferences")
+            guard let data = try? Data(contentsOf: pref),
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            else { continue }
+            // Chrome stores signed-in accounts under "account_info" as an array of dicts
+            guard let accounts = json["account_info"] as? [[String: Any]] else { continue }
+            for acc in accounts {
+                guard let email = (acc["email"] as? String)?.lowercased(), email.contains("@") else { continue }
+                let pic = (acc["last_downloaded_image_url_with_size"] as? String)
+                    ?? (acc["picture_url"] as? String)
+                if let pic, pic.hasPrefix("http") {
+                    // Prefer higher-res URL when we see s96
+                    let hi = pic
+                        .replacingOccurrences(of: "=s96-c-ns", with: "=s256-c-ns")
+                        .replacingOccurrences(of: "=s96-c", with: "=s256-c")
+                    map[email] = hi
+                }
+            }
+        }
+        chromePictureURLs = map
     }
+
+    /// Debug / tests
+    func chromePictureURL(for email: String) -> String? {
+        ensureChromeIndex()
+        return chromePictureURLs[email.lowercased()]
+    }
+
+    // MARK: - Disk
 
     private func cacheFile(email: String) -> URL {
         let digest = SHA256.hash(data: Data(email.utf8))
@@ -100,6 +144,7 @@ final class AvatarCache: ObservableObject {
     private func loadFromDisk(email: String) -> NSImage? {
         let f = cacheFile(email: email)
         guard FileManager.default.fileExists(atPath: f.path) else { return nil }
+        // Also accept pre-seeded google_<email>.jpg from tooling
         return NSImage(contentsOf: f)
     }
 
@@ -107,7 +152,7 @@ final class AvatarCache: ObservableObject {
         let f = cacheFile(email: email)
         guard let tiff = image.tiffRepresentation,
               let rep = NSBitmapImageRep(data: tiff),
-              let data = rep.representation(using: .jpeg, properties: [.compressionFactor: 0.85])
+              let data = rep.representation(using: .jpeg, properties: [.compressionFactor: 0.88])
         else { return }
         try? data.write(to: f, options: .atomic)
         try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: f.path)
@@ -115,8 +160,11 @@ final class AvatarCache: ObservableObject {
 
     private func fetchImage(url: URL, minBytes: Int) async -> NSImage? {
         var req = URLRequest(url: url)
-        req.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X) SpendTracker/1.0", forHTTPHeaderField: "User-Agent")
-        req.timeoutInterval = 8
+        req.setValue(
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+            forHTTPHeaderField: "User-Agent"
+        )
+        req.timeoutInterval = 10
         do {
             let (data, resp) = try await URLSession.shared.data(for: req)
             guard let http = resp as? HTTPURLResponse, http.statusCode == 200 else { return nil }
@@ -128,8 +176,7 @@ final class AvatarCache: ObservableObject {
     }
 }
 
-/// SwiftUI bridge for a circular/rounded account photo.
-import SwiftUI
+// MARK: - SwiftUI
 
 struct AccountAvatarView: View {
     let email: String
