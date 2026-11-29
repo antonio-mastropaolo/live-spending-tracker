@@ -15,6 +15,12 @@ echo "==> Installing Python proxy dependencies into venv..."
 "$VENV_PY" -m pip install -q --upgrade pip
 "$VENV_PY" -m pip install -q -r "$REPO/requirements.txt"
 
+echo "==> Checking the app name carries no version..."
+if grep -E '^[[:space:]]*(PRODUCT_NAME|CFBundleDisplayName):[[:space:]]*"?.*([ ._-])[vV][0-9]+"?[[:space:]]*$|PRODUCT_BUNDLE_IDENTIFIER:.*\.[vV][0-9]+[[:space:]]*$' "$REPO/project.yml"; then
+  echo "ERROR: app name or bundle id ends in a version (v2, .v3 ...). Versions go in CFBundleShortVersionString only." >&2
+  exit 1
+fi
+
 echo "==> Building native menu-bar app..."
 cd "$REPO"
 xcodegen generate --quiet
